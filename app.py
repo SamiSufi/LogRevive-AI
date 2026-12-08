@@ -80,18 +80,26 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#176a9f;heig
 .lr-chat.assistant{background:#f8fbfe}
 .lr-chat.user{background:#d9ecfb}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8.1</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8.2</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
- source=st.radio('Data source',['Try sample log','Upload a well log'],key='workbench_source')
+ source=st.radio('Data source',['Upload a well log','Try sample log','Synthetic multi-curve demo'],key='workbench_source_v082')
  if source=='Try sample log':
   damaged=st.toggle('Damaged scan',True)
- else:
+ elif source=='Upload a well log':
   upload=st.file_uploader('Import log',['png','jpg','jpeg','tif','tiff','pdf'],help='PDF, TIFF, PNG, JPG')
  st.markdown("""<div class="lr-tree"><div class="root"><span class="folder">▾</span> Current project</div><div>&nbsp; ▾ Well datasets</div><div>&nbsp;&nbsp;&nbsp; ▾ Active well</div><div class="selected">&nbsp;&nbsp;&nbsp;&nbsp; <span class="raster">▧</span> Raster source</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="curve">∿</span> Recovered curve</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="qc">▥</span> Evidence / QC</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="model">⋯</span> Model estimates</div><div>&nbsp; ▾ Output</div><div>&nbsp;&nbsp;&nbsp; LAS / CSV / Audit</div></div>""",unsafe_allow_html=True)
  with st.expander('Workflow guide'):
   st.write('1. Upload a scan. 2. Check the proposed calibration, then click Digitise & recover. 3. Inspect the result. 4. Validate with a matching reference and export.')
+if source=='Synthetic multi-curve demo':
+ with workspace:
+  st.markdown('<div class="lr-panel">▾ Synthetic training workspace</div>',unsafe_allow_html=True)
+  render_multicurve(None,'synthetic_demo',demo_mode=True,source_name='Synthetic multi-curve demo')
+ with properties:
+  st.markdown('<div class="lr-panel">▾ Demo dataset</div>',unsafe_allow_html=True)
+  st.info('Training data only. Select Upload a well log to return to actual scan digitisation.')
+ st.stop()
 if source=='Try sample log':
  image,reference,default_roi=demo(damaged=damaged); name='Synthetic GR benchmark'; digest=hashlib.sha256(image.tobytes()).hexdigest()
  page=1; rotation=0
@@ -197,7 +205,7 @@ with calibration:
 
 with multi:
  base=dict(mnemonic=mnemonic,unit=unit,roi=roi,a=a,b=b,scale=scale,color=color,z0=z0,z1=z1,depth_unit=unit_depth) if calibrated else None
- render_multicurve(image,key+(signature if calibrated else 'unconfirmed'),base)
+ render_multicurve(image,key+(signature if calibrated else 'unconfirmed'),base,source_name=name,base_confirmed=confirmed)
 
 if not calibrated:
  with studio:
@@ -417,20 +425,20 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8.1','automatic_suggestions':hints,'exclude_blank_ends':exclude_blank,'outside_visible_trace_samples':outside_n,'visible_depth_range':[float(active_depth.iloc[0]),float(active_depth.iloc[-1])] if active_n else None,'coverage_within_visible_trace':float(coverage)})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8.2','automatic_suggestions':hints,'exclude_blank_ends':exclude_blank,'outside_visible_trace_samples':outside_n,'visible_depth_range':[float(active_depth.iloc[0]),float(active_depth.iloc[-1])] if active_n else None,'coverage_within_visible_trace':float(coverage)})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv',disabled=not confirmed); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain',disabled=not confirmed); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json',disabled=not confirmed); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  if not confirmed: st.info('Confirm the detected calibration to export numerical data.')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
 with project:
- st.markdown('<div class="lr-panel">▾ Dataset summary</div>',unsafe_allow_html=True)
+ st.markdown('<div class="lr-panel">▾ LogView dataset</div>',unsafe_allow_html=True)
  st.markdown(f'<div class="lr-summary"><dl><dt>Curve</dt><dd>{escape(mnemonic)}</dd><dt>Unit</dt><dd>{escape(unit)}</dd><dt>Depth</dt><dd>{z0:g}–{z1:g} {escape(unit_depth)}</dd><dt>Visible trace</dt><dd>{escape(visible_range)}</dd><dt>In trace</dt><dd>{active_n:,}</dd><dt>Outside</dt><dd>{outside_n:,}</dd><dt>Gaps</dt><dd>{len(intervals)}</dd></dl></div>',unsafe_allow_html=True)
  with st.expander('About'):
   st.write('Research prototype. Single- and multi-curve digitisation and Gaussian-process estimates. Not certified for operational interpretation.')
 
 
 with properties:
- st.markdown('<div class="lr-panel">▾ Copilot</div>',unsafe_allow_html=True)
+ st.markdown('<div class="lr-panel">▾ Copilot · LogView</div>',unsafe_allow_html=True)
  with st.expander('LogRevive assistant',expanded=True):
   history_key='copilot_history_'+copilot_id
   history=st.session_state.get(history_key,[])
