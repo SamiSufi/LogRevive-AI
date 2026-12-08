@@ -131,7 +131,8 @@ def render(current_image,source_id,base=None):
         lim=[float(c['Left value']),float(c['Right value'])]
         log=c['Scale']=='Logarithmic'
         fig.update_xaxes(type='log' if log else 'linear',range=list(np.log10(lim)) if log else lim,side='top',gridcolor='#cbd0d5',showline=True,mirror=True,linecolor='#7c848b',row=1,col=i)
-        row={'Curve':c['Curve'],'Unit':c['Unit'],'Recovered %':round(100*observed.mean(),2),'Missing / review':int((~observed).sum())}
+        active=df.Status.ne('Outside visible trace')
+        row={'Curve':c['Curve'],'Unit':c['Unit'],'Coverage %':round(100*observed.sum()/max(1,active.sum()),2),'Missing / review':int(df.Status.isin(['Missing','Review']).sum()),'Outside trace':int((~active).sum())}
         if unchanged and observed.any():
             truth=np.interp(df.Depth,np.linspace(1500,1650,len(refs[c['Curve']])),refs[c['Curve']])
             row['Synthetic MAE']=float(np.mean(np.abs(df.Value[observed]-truth[observed])))
