@@ -23,7 +23,38 @@ def demo(seed=41, damaged=True):
     return im,pd.DataFrame({'Depth':z,'Value':gr}), (left,top,right,bottom)
 
 
-def trace(image, roi, depth_start, depth_end, vleft, vright, color='Green', sensitivity=65, max_jump=18, continuity=.09, scale='Linear'):
+def visible_extent(mask, monochrome=False):
+    """Flag sustained blank edge intervals, not internal gaps.
+    For monochrome framed logs, ignore border ticks and end-axis labels.
+    This is a visible-ink extent estimate, not proof of acquisition history.
+    """
+    h,w=mask.shape
+    outside=np.zeros(h,dtype=bool)
+    if h<40 or w<25:return outside
+    margin=max(2,int(np.ceil(w*.10))) if monochrome else 0
+    cap=int(np.ceil(h*.04)) if monochrome else 0
+    inner=mask[:,margin:w-margin] if margin else mask
+    evidence=inner.any(axis=1)
+    if cap:
+        evidence[:cap]=False; evidence[-cap:]=False
+    found=np.flatnonzero(evidence)
+    if len(found)<max(12,int(h*.1)):return outside
+    first,last=int(found[0]),int(found[-1])
+    min_blank=max(12,int(np.ceil(h*.05)))
+    def safe_blank(start,end):
+        if end-start<max(5,int(np.ceil(h*.015))):return False
+        # Side-only continuous strokes may be a real curve near an axis:
+        # abstain instead of excluding those rows as blank.
+        if monochrome:
+            support=mask[start:end].any(axis=1).astype(int)
+            if len(support)>=15 and np.convolve(support,np.ones(15),mode='valid').max()>=12:return False
+        return True
+    if first>=min_blank and safe_blank(cap,first):outside[:first]=True
+    if h-1-last>=min_blank and safe_blank(last+1,h-cap):outside[last+1:]=True
+    return outside
+
+
+def trace(image, roi, depth_start, depth_end, vleft, vright, color='Green', sensitivity=65, max_jump=18, continuity=.09, scale='Linear', exclude_blank_ends=True):
     x0,y0,x1,y1=map(int,roi)
     if not (0<=x0<x1<image.width and 0<=y0<y1<image.height): raise ValueError('Track coordinates must be inside the image.')
     if depth_end<=depth_start or vleft==vright: raise ValueError('Depth must increase and scale endpoints must differ.')
@@ -42,6 +73,8 @@ def trace(image, roi, depth_start, depth_end, vleft, vright, color='Green', sens
     if color=='Black / dark':
         mask[:,mask.mean(axis=0)>.70]=False
         mask[mask.mean(axis=1)>.60,:]=False
+    outside=visible_extent(mask,color=='Black / dark') if exclude_blank_ends else np.zeros(h,dtype=bool)
+    mask[outside,:]=False
     emission=np.where(mask,1.0+np.clip(strength-threshold,0,1),-.75).astype(np.float32)
     prev=emission[0].copy(); back=np.zeros((h,w),np.int16); inds=np.arange(w); jump=max(1,min(int(max_jump),w-1))
     for y in range(1,h):
@@ -67,7 +100,7 @@ def trace(image, roi, depth_start, depth_end, vleft, vright, color='Green', sens
         quality[y]=min(1.,.65+.35*max(0.,float(strength[y,x]-threshold)))/(1+.3*max(0,count-1)+.035*max(0,u-l-12))
     frac=xs/(w-1); values=vleft+(vright-vleft)*frac if scale=='Linear' else 10**(np.log10(vleft)+(np.log10(vright)-np.log10(vleft))*frac)
     values[~observed]=np.nan
-    return pd.DataFrame({'Depth':np.linspace(depth_start,depth_end,h),'Value':values,'Evidence score':quality,'Status':np.where(observed,'Recovered','Missing'),'Pixel X':x0+frac*(origw-1),'Pixel Y':np.linspace(y0,y1,h)})
+    return pd.DataFrame({'Depth':np.linspace(depth_start,depth_end,h),'Value':values,'Evidence score':quality,'Status':np.where(outside,'Outside visible trace',np.where(observed,'Recovered','Missing')),'Pixel X':x0+frac*(origw-1),'Pixel Y':np.linspace(y0,y1,h)})
 
 
 def apply_policy(df, threshold=.35, gap=0):
