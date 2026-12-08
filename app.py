@@ -9,6 +9,7 @@ from PIL import Image, ImageOps, ImageDraw
 from engine import demo, trace, apply_policy, compare, overlay, las_text
 from recovery import reconstruct, blind_test
 from autocal import suggest as suggest_calibration
+from multiworkbench import render as render_multicurve
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
@@ -61,7 +62,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;heig
 .lr-state{font-size:12px;color:#17603a;padding:6px 4px;line-height:1.5;font-weight:600}
 [data-testid="stCaptionContainer"]{min-height:1.2rem;padding:3px 0 5px;box-sizing:border-box}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.5.1</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.6</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -101,7 +102,7 @@ if min(image.size)<3:
  st.error('Scan is too small.'); st.stop()
 
 with workspace:
- studio, calibration, lab, quality, delivery=st.tabs(['LogView','Raster','Recovery','QC / Validate','Export'])
+ studio, calibration, lab, quality, delivery, multi=st.tabs(['LogView','Raster','Recovery','QC / Validate','Export','Multi-curve'])
 is_demo=source=='Try sample log'
 key=digest[:12]+str(image.size)+str(page)+str(rotation)
 @st.cache_data(show_spinner=False)
@@ -168,6 +169,10 @@ with calibration:
  st.markdown('<div class="lr-panel">▾ Source scan</div>',unsafe_allow_html=True)
  preview=image.copy(); ImageDraw.Draw(preview).rectangle(roi,outline=(20,140,240),width=3)
  st.image(preview,caption='Blue outline: selected track',width=650)
+
+with multi:
+ base=dict(mnemonic=mnemonic,unit=unit,roi=roi,a=a,b=b,scale=scale,color=color,z0=z0,z1=z1,depth_unit=unit_depth) if calibrated else None
+ render_multicurve(image,key+(signature if calibrated else 'unconfirmed'),base)
 
 if not calibrated:
  with studio:
@@ -358,7 +363,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.5.1','automatic_suggestions':hints})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.6','automatic_suggestions':hints})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
@@ -366,4 +371,4 @@ with project:
  st.markdown('<div class="lr-panel">▾ Dataset summary</div>',unsafe_allow_html=True)
  st.markdown(f'<div class="lr-summary"><dl><dt>Curve</dt><dd>{escape(mnemonic)}</dd><dt>Unit</dt><dd>{escape(unit)}</dd><dt>Depth</dt><dd>{z0:g}–{z1:g} {escape(unit_depth)}</dd><dt>Samples</dt><dd>{n:,}</dd><dt>Gaps</dt><dd>{len(intervals)}</dd></dl></div>',unsafe_allow_html=True)
  with st.expander('About'):
-  st.write('Research prototype. Single-track digitisation and Gaussian-process estimates. Not certified for operational interpretation.')
+  st.write('Research prototype. Single- and multi-curve digitisation and Gaussian-process estimates. Not certified for operational interpretation.')
