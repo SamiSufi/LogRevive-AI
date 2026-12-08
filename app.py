@@ -6,7 +6,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from PIL import Image, ImageOps, ImageDraw
 from engine import demo, trace, apply_policy, compare, overlay, las_text
-from recovery import suggest_track, reconstruct, blind_test
+from recovery import reconstruct, blind_test
+from autocal import suggest as suggest_calibration
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
@@ -14,13 +15,13 @@ st.markdown("""<style>
 .block-container{max-width:none;padding:3.1rem .75rem 1rem}
 header[data-testid="stHeader"]{background:#e4e5e7;height:2.5rem}
 [data-testid="stAppViewContainer"]{background:var(--lr-bg);color:var(--lr-text)}
-[data-testid="stVerticalBlock"]{gap:.52rem}
+[data-testid="stVerticalBlock"]{gap:.85rem}
 [data-testid="stHorizontalBlock"]{gap:.55rem;align-items:flex-start}
 [data-testid="stVerticalBlockBorderWrapper"]{background:#f7f7f8;border-radius:1px}
 [data-testid="stMetric"]{border:1px solid var(--lr-border);border-radius:1px;background:white;padding:8px 10px}
 [data-testid="stMetricValue"]{font-size:1.35rem;font-variant-numeric:tabular-nums}
-.stMarkdown p{font-size:.83rem;line-height:1.45;margin-bottom:.2rem}
-[data-testid="stCaptionContainer"] p,.stCaption{font-size:.76rem;line-height:1.4;color:var(--lr-muted)}
+.stMarkdown p{font-size:.83rem;line-height:1.5}
+[data-testid="stCaptionContainer"] p,.stCaption{font-size:.78rem;line-height:1.5!important;color:#46515b!important;overflow-wrap:anywhere;white-space:normal}
 .stMarkdown h3{font-size:1.08rem;margin:0;padding:.3rem 0;color:var(--lr-text)}
 .stMarkdown h4{font-size:.94rem}
 div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:0;background:linear-gradient(#f9f9fa,#d8dade);border:1px solid #aeb4bb;border-bottom-color:#9299a1;border-radius:0;padding:3px 4px 0}
@@ -41,7 +42,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;heig
 .lr-brand{display:flex;gap:9px;align-items:center;font-size:16px;font-weight:650;letter-spacing:.015em}
 .lr-icon{display:inline-grid;place-items:center;width:26px;height:26px;background:#f6f7f8;color:#285d85;border:1px solid #aab3bd;border-radius:1px;font-family:monospace;font-size:18px}
 .lr-version{font-size:11px;color:#e0e4e8;letter-spacing:.04em}
-.lr-panel{background:linear-gradient(#f5f5f6,#d7dade);border:1px solid var(--lr-border);border-radius:0;padding:6px 8px;color:#2d353e;font-weight:650;font-size:12px;min-height:32px;display:flex;align-items:center}
+.lr-panel{background:linear-gradient(#f5f5f6,#d7dade);border:1px solid var(--lr-border);border-radius:0;padding:6px 8px;color:#2d353e;font-weight:650;font-size:12px;min-height:32px;display:flex;align-items:center;margin-bottom:5px;box-sizing:border-box}
 .lr-tree{font-family:inherit;font-size:12px;line-height:1.85;background:#fff;border:1px solid var(--lr-border);border-radius:0;padding:8px;color:var(--lr-text)}
 .lr-tree .root{font-weight:700;color:#303943}
 .lr-tree .selected{background:#d5e5f5;border-left:3px solid #245f9b;padding-left:5px}
@@ -54,8 +55,8 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;heig
 .lr-note{font-size:12px;color:var(--lr-muted)}
 @media(max-width:850px){.block-container{padding-left:.5rem;padding-right:.5rem}.lr-version{font-size:9px}.lr-brand{font-size:15px}}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research edition &nbsp; | &nbsp; 0.4.2</div></div>""",unsafe_allow_html=True)
-project, workspace, properties = st.columns([1.23,4.72,1.65],gap='small')
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research edition &nbsp; | &nbsp; 0.5</div></div>""",unsafe_allow_html=True)
+project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
  source=st.radio('Data source',['Try sample log','Upload a well log'],key='workbench_source')
@@ -67,7 +68,7 @@ with project:
  st.markdown("""<div class="lr-tree"><div class="root"><span class="folder">▾</span> Current project</div><div>&nbsp; ▾ Well datasets</div><div>&nbsp;&nbsp;&nbsp; ▾ Active well</div><div class="selected">&nbsp;&nbsp;&nbsp;&nbsp; <span class="raster">▧</span> Raster source</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="curve">∿</span> Recovered curve</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="qc">▥</span> Evidence / QC</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="model">⋯</span> Model estimates</div><div>&nbsp; ▾ Output</div><div>&nbsp;&nbsp;&nbsp; LAS / CSV / Audit</div></div>""",unsafe_allow_html=True)
  st.caption('Single active well · single curve')
  with st.expander('Workflow guide'):
-  st.write('1. Import a scan. 2. Confirm the track and scale in Properties. 3. Inspect the aligned tracks. 4. Test missing intervals in Recovery. 5. Validate and export.')
+  st.write('1. Upload a scan. 2. Check the proposed calibration, then click Digitise & recover. 3. Inspect the result. 4. Validate with a matching reference and export.')
 if source=='Try sample log':
  image,reference,default_roi=demo(damaged=damaged); name='Synthetic GR benchmark'; digest=hashlib.sha256(image.tobytes()).hexdigest()
  page=1; rotation=0
@@ -99,42 +100,71 @@ with workspace:
  studio, calibration, lab, quality, delivery=st.tabs(['LogView','Raster','Recovery','QC / Validate','Export'])
 is_demo=source=='Try sample log'
 key=digest[:12]+str(image.size)+str(page)+str(rotation)
-geometry=suggest_track(image) if not is_demo else None
+@st.cache_data(show_spinner=False)
+def cached_suggestions(png):
+ return suggest_calibration(Image.open(io.BytesIO(png)))
+
+buf=io.BytesIO(); image.save(buf,format='PNG')
+if is_demo:
+ hints={'roi':default_roi,'depth':(1500.,1650.),'scale':(0.,150.),'depth_unit':'FT','mnemonic':'GR','unit':'GAPI','color':'Green'}
+else:
+ with st.spinner('Reading grid, depth labels and curve header…'):
+  hints=cached_suggestions(buf.getvalue())
+fields=['roi','depth','scale','depth_unit','mnemonic','unit','color']
+complete=all(f in hints for f in fields)
+suggested_roi=hints.get('roi',default_roi)
+depth_hint=hints.get('depth',(None,None)); scale_hint=hints.get('scale',(None,None))
+depth_options=['FT','M']; color_options=['Green','Black / dark','Red','Blue']
 with properties:
- st.markdown('<div class="lr-panel">▾ Curve properties</div>',unsafe_allow_html=True)
- st.caption('Set track boundaries and measurement scales.')
- with st.container():
-  if not is_demo:
-   if geometry is not None:
-    st.caption('Grid boundaries detected. Use them as a starting point only; depth and measurement scale still require confirmation.')
-    if st.button('Use suggested grid boundaries',key='suggest'+key):
-     st.session_state['x'+key]=(geometry[0],geometry[2]); st.session_state['y'+key]=(geometry[1],geometry[3])
-   else:
-    st.caption('No reliable rectangular grid detected. Select the track manually.')
-  xs=st.slider('Left and right edges of the curve track',0,image.width-1,(default_roi[0],default_roi[2]),key='x'+key)
-  ys=st.slider('Top and bottom depth marks',0,image.height-1,(default_roi[1],default_roi[3]),key='y'+key)
+ st.markdown('<div class="lr-panel">▾ Quick setup</div>',unsafe_allow_html=True)
+ if is_demo:
+  st.caption('Known sample calibration.')
+ elif complete:
+  st.success('Calibration suggested. Check it against the scan.')
+ else:
+  st.info('Some values could not be read. Complete the missing fields below.')
+ with st.expander('Track selection & measurement scale',expanded=not complete):
+  st.caption('Detected grid boundaries are suggestions, not verified measurements.' if 'roi' in hints else 'No regular grid detected. Select the track manually in Raster.')
+  xs=st.slider('Track X edges (pixels)',0,image.width-1,(suggested_roi[0],suggested_roi[2]),key='x'+key)
+  ys=st.slider('Depth Y edges (pixels)',0,image.height-1,(suggested_roi[1],suggested_roi[3]),key='y'+key)
   roi=(xs[0],ys[0],xs[1],ys[1])
   a1,a2=st.columns(2)
-  z0=a1.number_input('Top depth',value=1500. if is_demo else 0.,key='z0'+key)
-  z1=a2.number_input('Bottom depth',value=1650. if is_demo else 100.,key='z1'+key)
-  unit_depth=st.selectbox('Depth unit',['FT','M'],key='du'+key)
+  z0=a1.number_input('Top depth',value=depth_hint[0],key='z0'+key)
+  z1=a2.number_input('Bottom depth',value=depth_hint[1],key='z1'+key)
+  unit_depth=st.selectbox('Depth unit',depth_options,index=depth_options.index(hints['depth_unit']) if hints.get('depth_unit') in depth_options else None,key='du'+key)
   b1,b2=st.columns(2)
-  a=b1.number_input('Left scale value',value=0.,key='a'+key)
-  b=b2.number_input('Right scale value',value=150.,key='b'+key)
-  scale=st.selectbox('Track scale',['Linear','Logarithmic'],key='scale'+key)
+  a=b1.number_input('Left scale',value=scale_hint[0],key='a'+key)
+  b=b2.number_input('Right scale',value=scale_hint[1],key='b'+key)
+  scale=st.selectbox('Track scale',['Linear','Logarithmic'],index=0 if 'scale' in hints else None,key='scale'+key)
   c1,c2=st.columns(2)
-  mnemonic=c1.text_input('Curve mnemonic','GR',key='mn'+key)
-  unit=c2.text_input('Curve unit','GAPI',key='unit'+key)
-  color=st.selectbox('Curve ink',['Green','Black / dark','Red','Blue'],index=0 if is_demo else 1,key='ink'+key)
+  mnemonic=c1.text_input('Curve mnemonic',hints.get('mnemonic',''),key='mn'+key)
+  unit=c2.text_input('Curve unit',hints.get('unit',''),key='unit'+key)
+  color=st.selectbox('Curve ink',color_options,index=color_options.index(hints['color']) if hints.get('color') in color_options else None,key='ink'+key)
   well=st.text_input('Well name',name,key='well'+key)
-  with st.expander('Advanced extraction settings'):
-   sensitivity=st.slider('Ink sensitivity',0,100,65)
-   jump=st.slider('Maximum curve movement (working pixels / row)',1,50,18)
-   continuity=st.slider('Continuity penalty',0.0,.4,.09,.01)
-   threshold=st.slider('Minimum evidence score',0.,1.,.35,.05)
-   gap=st.slider('Fill short missing gaps (samples; optional)',0,50,0)
-   st.caption('Evidence score is a heuristic, not a probability. Filled gaps are labelled as interpolated.')
-  calibrated=st.checkbox('Confirm calibration',key='confirm'+hashlib.sha256(repr((key,roi,z0,z1,a,b,unit_depth,unit,scale,mnemonic)).encode()).hexdigest()[:16],value=is_demo)
+ with st.expander('Advanced extraction settings'):
+  sensitivity=st.slider('Ink sensitivity',0,100,65)
+  jump=st.slider('Maximum curve movement (working pixels / row)',1,50,18)
+  continuity=st.slider('Continuity penalty',0.0,.4,.09,.01)
+  threshold=st.slider('Minimum evidence score',0.,1.,.35,.05)
+  gap=st.slider('Fill short missing gaps (samples; optional)',0,50,0)
+  st.caption('Evidence score is a heuristic, not a probability. Filled gaps are labelled as interpolated.')
+ ready=all(v is not None for v in (z0,z1,a,b,unit_depth,color,scale)) and bool(mnemonic.strip() and unit.strip())
+ if ready:
+  ready=z1>z0 and a!=b and roi[0]<roi[2] and roi[1]<roi[3] and (scale!='Logarithmic' or min(a,b)>0)
+ if ready:
+  st.markdown(f'**{mnemonic} · {unit}**')
+  st.write(f'{z0:g}–{z1:g} {unit_depth}')
+  st.write(f'{a:g} to {b:g} · {scale}')
+  st.caption(f'Track: X {roi[0]}–{roi[2]}, Y {roi[1]}–{roi[3]} · {color} ink')
+ else:
+  st.warning('Complete the calibration fields and check the limits.')
+ signature=hashlib.sha256(repr((key,roi,z0,z1,a,b,unit_depth,unit,scale,mnemonic,color)).encode()).hexdigest()[:20]
+ demo_original=is_demo and ready and roi==default_roi and z0==1500. and z1==1650. and a==0. and b==150. and scale=='Linear' and unit_depth=='FT' and unit.upper()=='GAPI' and mnemonic.upper()=='GR' and color=='Green'
+ if st.button('Digitise & recover',type='primary',use_container_width=True,disabled=not ready,key='run'+key):
+  st.session_state['approved_calibration']=signature
+ calibrated=bool(ready and (demo_original or st.session_state.get('approved_calibration')==signature))
+ if calibrated: st.success('Calibration confirmed')
+ st.caption('Confirm the proposed scale against the original scan. Edit the details if needed.')
 with calibration:
  st.markdown('<div class="lr-panel">▾ Raster calibration / full source</div>',unsafe_allow_html=True)
  preview=image.copy(); ImageDraw.Draw(preview).rectangle(roi,outline=(20,140,240),width=3)
@@ -142,30 +172,37 @@ with calibration:
 
 if not calibrated:
  with studio:
-  st.info('Use the Raster view and right-hand Properties panel to match the original depth and value scale, then confirm calibration. This prevents uncalibrated values from being presented as measurements.')
+  st.info('Check the scan and suggested calibration in Quick setup, then click Digitise & recover.')
+  st.image(preview,caption='Source scan with suggested track outline',width=510)
  st.stop()
 
 
 @st.cache_data(show_spinner=False)
 def cached_trace(png,roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale):
  return trace(Image.open(io.BytesIO(png)),roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale)
-buf=io.BytesIO(); image.save(buf,format='PNG')
 try:
  with st.spinner('Tracing ink evidence through depth…'):
   raw_df=cached_trace(buf.getvalue(),roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale); df=apply_policy(raw_df,threshold,gap)
 except ValueError as e: st.error(str(e)); st.stop()
 
+@st.cache_data(show_spinner=False)
+def cached_estimates(data,max_gap,log):
+ return reconstruct(data,max_gap,log)
+lab_input=apply_policy(raw_df,threshold,0)
+main_gap=int(st.session_state.get('recovery_gap',35))
+estimates=cached_estimates(lab_input,main_gap,scale=='Logarithmic')
 n=len(df); counts=df.Status.value_counts()
 auto_image=overlay(image,roi,df)
 box=(roi[0],roi[1],roi[2]+1,roi[3]+1)
 original_track=image.crop(box); overlay_track=auto_image.crop(box)
 with studio:
  st.markdown('<div class="lr-panel">▾ Well section / depth-aligned log tracks</div>',unsafe_allow_html=True)
- st.caption(f'{name}  ·  {mnemonic} ({unit})  ·  {z0:g}–{z1:g} {unit_depth}  ·  {"Synthetic sample" if is_demo else "User-calibrated scan"}')
+ st.caption(f'{mnemonic} ({unit}) · {z0:g}–{z1:g} {unit_depth} · {"Synthetic sample" if is_demo else "Uploaded scan"}')
  t1,t2=st.columns([1,2])
  mode=t1.radio('Cursor mode',['Zoom','Pan'],horizontal=True,key='cursor')
  depth_window=t2.slider('Visible depth interval',float(z0),float(z1),(float(z0),float(z1)),key='range'+hashlib.sha256(repr((key,z0,z1)).encode()).hexdigest()[:12])
  if depth_window[0]>=depth_window[1]: depth_window=(z0,z1)
+ show_predictions=st.checkbox('Show model estimates in missing sections',value=True,key='show_predictions')
  st.markdown(f'<div class="lr-status"><span class="lr-ok">● {counts.get("Recovered",0)/n:.1%} recovered</span><span class="lr-warn">Missing {counts.get("Missing",0):,}</span><span>Review {counts.get("Review",0):,}</span><span>Interpolated {counts.get("Interpolated",0):,}</span><span>Samples {n:,}</span></div>',unsafe_allow_html=True)
  curve_color={"GR":"#16733c","SP":"#2455a4","RHOB":"#a52b35","NPHI":"#2455a4","RT":"#a52b35","RES":"#a52b35","DT":"#70419c"}.get(mnemonic.strip().upper(),"#176c43")
  fig=make_subplots(rows=1,cols=4,shared_yaxes=True,horizontal_spacing=.022,column_widths=[.29,.29,.34,.08],subplot_titles=['Original raster','Trace overlay',mnemonic+' · '+unit,'QC'])
@@ -177,6 +214,8 @@ with studio:
   fig.update_yaxes(showgrid=False,zeroline=False,row=1,col=col)
  fig.add_trace(go.Scatter(x=df.Value.where(df.Status=='Recovered'),y=df.Depth,mode='lines+markers',marker=dict(size=1.5,color=curve_color),line=dict(color=curve_color,width=1.45),name='Recovered',connectgaps=False,hovertemplate='Depth %{y:.2f} '+unit_depth+'<br>Value %{x:.3f} '+unit+'<extra>Recovered</extra>'),row=1,col=3)
  fig.add_trace(go.Scatter(x=df.Value.where(df.Status=='Interpolated'),y=df.Depth,mode='markers',marker=dict(color='#7850a8',size=5),name='Interpolated'),row=1,col=3)
+ if show_predictions:
+  fig.add_trace(go.Scatter(x=estimates.Prediction,y=estimates.Depth,mode='lines+markers',line=dict(color='#b043a1',width=2,dash='dot'),marker=dict(size=3),name='Model estimate',connectgaps=False,hovertemplate='Depth %{y:.2f}<br>Estimate %{x:.3f}<extra>Not measured</extra>'),row=1,col=3)
  missing=df.Status.isin(['Missing','Review']).to_numpy()
  edges=np.flatnonzero(np.diff(np.r_[False,missing,False]))
  for start,end in list(zip(edges[::2],edges[1::2]))[:250]:
@@ -195,7 +234,7 @@ with studio:
  fig.update_layout(height=590,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(family='Arial, sans-serif',color='#30353b',size=11),margin=dict(l=58,r=15,t=54,b=18),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
  for annotation in fig.layout.annotations: annotation.update(font=dict(size=11,color='#30353b'),y=1.07)
  st.plotly_chart(fig,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
- st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#37834e">■ Recovered</span> &nbsp; <span style="color:#c43c35">■ Missing</span> &nbsp; <span style="color:#a66c17">■ Review</span> &nbsp; <span style="color:#7850a8">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink</div>',unsafe_allow_html=True)
+ st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#37834e">■ Recovered</span> &nbsp; <span style="color:#c43c35">■ Missing</span> &nbsp; <span style="color:#a66c17">■ Review</span> &nbsp; <span style="color:#7850a8">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink &nbsp;|&nbsp; <span style="color:#b043a1">··· Model estimate (not measured)</span></div>',unsafe_allow_html=True)
 
  with st.expander('Data table / edit measurements'):
   st.caption('Enter a corrected physical value or remove an extracted value. Manual changes are explicitly labelled; validation metrics below use the original algorithm output only.')
@@ -205,7 +244,7 @@ with lab:
  st.write('The local Gaussian-process model learns the correlation structure of nearby recovered samples. It estimates short gaps only when measured samples bracket both ends. Estimates are not original measurements.')
  st.warning('The model may miss abrupt geological changes. Its conditional 95% model bands are not field-calibrated confidence intervals. Use independent measurements for decisions.')
  g1,g2=st.columns([1,2])
- max_gap=g1.slider('Maximum missing interval (samples)',5,100,35,5)
+ max_gap=g1.slider('Maximum missing interval (samples)',5,100,35,5,key='recovery_gap')
  holdout=g2.slider('Blind-test block length (samples)',5,50,20,5)
  st.caption(f'One sample is about {(z1-z0)/(n-1):.3f} {unit_depth}. Missing intervals over the selected length, gaps at the ends and ambiguous traces remain unresolved.')
  @st.cache_data(show_spinner=False)
@@ -300,7 +339,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
  st.caption('Use LAS for petrophysical software, CSV for spreadsheet analysis, and the audit files to preserve traceability.')
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.4.2'})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.5','automatic_suggestions':hints})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
  st.markdown('**Field-data candidate:** [Kansas Geological Survey, API 15-011-20285](https://chasm.kgs.ku.edu/ords/qualified.well_page.DisplayWell?f_kid=1002887261) provides a TIFF log and LAS records for the same well. Match the actual curve, logging run and calibration before validation.')
