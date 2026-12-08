@@ -208,6 +208,7 @@ with lab:
    st.metric('Model RMSE',f'{rmse:.3f} {unit}')
    st.metric('Empirical band coverage',f'{covered:.1%}')
    st.caption(f'{blind.Block.nunique()} hidden blocks / {len(blind)} samples. Tests use accepted raster values as proxy truth.')
+   if covered<.90: st.warning('The model band undercovers these hidden measurements. Do not interpret it as a calibrated 95% interval.')
    if gp<lin: st.success('The model has lower MAE than linear interpolation in this challenge.')
    elif gp>lin: st.warning('Linear interpolation has lower MAE in this challenge. The model is not automatically superior.')
    else: st.info('Both methods have the same MAE in this challenge.')
@@ -245,6 +246,16 @@ with quality:
    for c,label,value in zip(cc,['MAE','RMSE','R²','Compared samples'],[f'{m["mae"]:.3f} {unit}',f'{m["rmse"]:.3f} {unit}',f'{m["r2"]:.5f}',f'{m["n"]:,} / {n:,}']): c.metric(label,value)
    vf=go.Figure(); vf.add_scatter(x=compared.Reference,y=compared.Depth,mode='lines',name='Reference',line=dict(color='#8b8b8b',width=3)); vf.add_scatter(x=compared.Value.where(compared.Status=='Recovered'),y=compared.Depth,mode='lines',name='Recovered',line=dict(color='#138e83',width=1.5),connectgaps=False); vf.update_yaxes(autorange='reversed',title=f'Depth ({unit_depth})'); vf.update_xaxes(title=unit); vf.update_layout(height=420,margin=dict(t=10,b=10,l=10,r=10)); st.plotly_chart(vf,use_container_width=True)
    st.caption('Metrics exclude missing, review, interpolated and manually edited samples. Reference is linearly interpolated to raster depths; only overlapping depths are compared.')
+   # Score predictions separately on depths with missing source ink.
+   valid=estimates.Prediction.notna() & compared.Reference.notna()
+   if valid.any():
+    st.markdown('#### Reconstruction error on eligible damaged intervals')
+    st.caption('Separate from digitisation accuracy. Both estimates are compared with the matching reference at missing depths.')
+    true=compared.loc[valid,'Reference']; pred=estimates.loc[valid,'Prediction']; linear=estimates.loc[valid,'Linear baseline']
+    q1,q2,q3=st.columns(3)
+    q1.metric('Estimated points compared',int(valid.sum()))
+    q2.metric('Model MAE',f'{np.mean(abs(pred-true)):.3f} {unit}')
+    q3.metric('Linear baseline MAE',f'{np.mean(abs(linear-true)):.3f} {unit}')
   except ValueError as e: st.warning(str(e))
  else: st.info('No verified reference supplied. Recovery coverage and evidence scores are not numerical accuracy measurements.')
 with delivery:
