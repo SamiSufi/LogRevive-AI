@@ -10,48 +10,51 @@ from recovery import suggest_track, reconstruct, blind_test
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
-:root{--lr-bg:#f0f3f6;--lr-panel:#ffffff;--lr-border:#cdd6df;--lr-text:#26394b;--lr-muted:#53697b;--lr-blue:#286a98;--lr-navy:#233a50}
-.block-container{max-width:none;padding:3.35rem 1.15rem 1.25rem}
-header[data-testid="stHeader"]{background:var(--lr-bg);height:2.6rem}
-[data-testid="stAppViewContainer"]{background:var(--lr-bg)}
-[data-testid="stVerticalBlock"]{gap:.65rem}
-[data-testid="stHorizontalBlock"]{gap:.75rem;align-items:flex-start}
-[data-testid="stVerticalBlockBorderWrapper"]{background:#fff;border-radius:4px}
-[data-testid="stMetric"]{border:1px solid var(--lr-border);border-radius:4px;background:#fff;padding:10px 12px}
-[data-testid="stMetricValue"]{font-size:1.45rem;font-variant-numeric:tabular-nums}
-.stMarkdown p{font-size:.84rem;line-height:1.5;margin-bottom:.25rem}
-[data-testid="stCaptionContainer"] p,.stCaption{font-size:.78rem;line-height:1.45;color:var(--lr-muted)}
-.stMarkdown h3{font-size:1.12rem;margin:0;padding:.3rem 0;color:var(--lr-text)}
-.stMarkdown h4{font-size:.95rem}
-div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:3px;background:#e1e8ee;border:1px solid var(--lr-border);border-radius:4px;padding:3px 4px 0}
-div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:34px;padding:6px 14px;color:var(--lr-muted);border-radius:3px 3px 0 0}
-div[data-testid="stTabs"] button[aria-selected="true"]{background:white;color:var(--lr-blue)}
-div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:var(--lr-blue);height:2px}
-[data-testid="stWidgetLabel"] p{font-size:12px!important;font-weight:600;color:var(--lr-text);line-height:1.4}
-[data-testid="stWidgetLabel"]{margin-bottom:3px}
-[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:4px;min-height:34px;font-size:12px;border-color:var(--lr-border)}
+:root{--lr-bg:#e4e5e7;--lr-panel:#f7f7f8;--lr-border:#aeb4bb;--lr-text:#22272d;--lr-muted:#515962;--lr-blue:#245f9b;--lr-steel:#424a54;--lr-rule:#c5c9ce}
+.block-container{max-width:none;padding:3.1rem .75rem 1rem}
+header[data-testid="stHeader"]{background:#e4e5e7;height:2.5rem}
+[data-testid="stAppViewContainer"]{background:var(--lr-bg);color:var(--lr-text)}
+[data-testid="stVerticalBlock"]{gap:.52rem}
+[data-testid="stHorizontalBlock"]{gap:.55rem;align-items:flex-start}
+[data-testid="stVerticalBlockBorderWrapper"]{background:#f7f7f8;border-radius:1px}
+[data-testid="stMetric"]{border:1px solid var(--lr-border);border-radius:1px;background:white;padding:8px 10px}
+[data-testid="stMetricValue"]{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.stMarkdown p{font-size:.83rem;line-height:1.45;margin-bottom:.2rem}
+[data-testid="stCaptionContainer"] p,.stCaption{font-size:.76rem;line-height:1.4;color:var(--lr-muted)}
+.stMarkdown h3{font-size:1.08rem;margin:0;padding:.3rem 0;color:var(--lr-text)}
+.stMarkdown h4{font-size:.94rem}
+div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:0;background:linear-gradient(#f9f9fa,#d8dade);border:1px solid #aeb4bb;border-bottom-color:#9299a1;border-radius:0;padding:3px 4px 0}
+div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:34px;padding:6px 13px;color:#343b43;border:1px solid transparent;border-radius:1px 1px 0 0}
+div[data-testid="stTabs"] button[aria-selected="true"]{background:#fff;border-color:#aeb4bb;border-bottom-color:#fff;color:#174a7b}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;height:2px}
+[data-testid="stWidgetLabel"] p{font-size:12px!important;font-weight:600;color:var(--lr-text);line-height:1.35}
+[data-testid="stWidgetLabel"]{margin-bottom:2px}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:2px;min-height:32px;font-size:12px;border-color:#aeb4bb;background:linear-gradient(#fff,#e7e9eb);color:#26313b}
+[data-testid="stButton"] button:hover,[data-testid="stDownloadButton"] button:hover{background:#edf3fa;border-color:#245f9b}
 [data-testid="stNumberInput"] input,[data-testid="stTextInput"] input{font-size:13px;font-variant-numeric:tabular-nums}
-[data-baseweb="input"],[data-baseweb="select"]>div{border-radius:4px!important}
-[data-testid="stNumberInput"] button{padding-left:7px;padding-right:7px}
-[data-testid="stExpander"] details{border-radius:4px;border:1px solid var(--lr-border);background:white}
-[data-testid="stSlider"]{padding-bottom:4px}
-[data-testid="stPlotlyChart"]{background:white;border:1px solid var(--lr-border);border-radius:4px;overflow:hidden}
-.lr-top{display:flex;align-items:center;justify-content:space-between;background:var(--lr-navy);color:#fff;padding:10px 14px;border:1px solid #1a2d40;border-radius:4px;margin-bottom:5px;min-height:48px}
-.lr-brand{display:flex;gap:10px;align-items:center;font-size:17px;font-weight:700;letter-spacing:.01em}
-.lr-icon{display:inline-grid;place-items:center;width:29px;height:29px;background:#316f99;border:1px solid #83a9c4;border-radius:3px;font-family:monospace;font-size:18px}
-.lr-version{font-size:11px;color:#d4e2ed;letter-spacing:.08em}
-.lr-panel{background:#dfe7ee;border:1px solid var(--lr-border);border-radius:4px;padding:8px 10px;color:var(--lr-navy);font-weight:700;font-size:12px;letter-spacing:.015em;min-height:35px;display:flex;align-items:center}
-.lr-tree{font-family:inherit;font-size:12px;line-height:1.85;background:white;border:1px solid var(--lr-border);border-radius:4px;padding:10px;color:var(--lr-text)}
-.lr-tree .root{font-weight:700;color:var(--lr-navy)}
-.lr-tree .selected{background:#e5eef6;border-left:3px solid var(--lr-blue);padding-left:5px}
-.lr-status{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--lr-border);border-radius:4px;padding:9px 10px;font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums;color:var(--lr-text)}
-.lr-ok{color:#246e58;font-weight:650}.lr-warn{color:#96512e;font-weight:600}
-.lr-trackhead{border:1px solid var(--lr-border);border-radius:4px;background:#fff;padding:8px 10px;font-size:11px;color:var(--lr-text);line-height:1.7}
-.lr-section{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:var(--lr-muted)}
+[data-baseweb="input"],[data-baseweb="select"]>div{border-radius:1px!important;border-color:#aeb4bb!important;background:#fff}
+[data-testid="stNumberInput"] button{padding-left:6px;padding-right:6px;background:#f3f4f5}
+[data-testid="stExpander"] details{border-radius:1px;border:1px solid var(--lr-border);background:#f8f8f9}
+[data-testid="stSlider"]{padding-bottom:3px}
+[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #939ba4;border-radius:0;overflow:hidden}
+.lr-top{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#505965,#343b44);color:#fff;padding:8px 12px;border:1px solid #303740;border-radius:1px;min-height:42px}
+.lr-brand{display:flex;gap:9px;align-items:center;font-size:16px;font-weight:650;letter-spacing:.015em}
+.lr-icon{display:inline-grid;place-items:center;width:26px;height:26px;background:#f6f7f8;color:#285d85;border:1px solid #aab3bd;border-radius:1px;font-family:monospace;font-size:18px}
+.lr-version{font-size:11px;color:#e0e4e8;letter-spacing:.04em}
+.lr-panel{background:linear-gradient(#f5f5f6,#d7dade);border:1px solid var(--lr-border);border-radius:0;padding:6px 8px;color:#2d353e;font-weight:650;font-size:12px;min-height:32px;display:flex;align-items:center}
+.lr-tree{font-family:inherit;font-size:12px;line-height:1.85;background:#fff;border:1px solid var(--lr-border);border-radius:0;padding:8px;color:var(--lr-text)}
+.lr-tree .root{font-weight:700;color:#303943}
+.lr-tree .selected{background:#d5e5f5;border-left:3px solid #245f9b;padding-left:5px}
+.lr-tree .folder{color:#997323;font-weight:650}
+.lr-tree .raster{color:#687580}.lr-tree .curve{color:#16733c}.lr-tree .qc{color:#a66c17}.lr-tree .model{color:#67479b}
+.lr-status{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#f4f5f6;border:1px solid var(--lr-border);border-radius:0;padding:7px 9px;font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums;color:#343b43}
+.lr-ok{color:#17603a;font-weight:650}.lr-warn{color:#a42a29;font-weight:650}
+.lr-trackhead{border:1px solid var(--lr-border);border-radius:0;background:#f7f7f8;padding:7px 9px;font-size:11px;color:var(--lr-text);line-height:1.65}
+.lr-section{font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;color:var(--lr-muted)}
 .lr-note{font-size:12px;color:var(--lr-muted)}
-@media(max-width:850px){.block-container{padding-left:.65rem;padding-right:.65rem}.lr-version{font-size:9px}.lr-brand{font-size:15px}}
+@media(max-width:850px){.block-container{padding-left:.5rem;padding-right:.5rem}.lr-version{font-size:9px}.lr-brand{font-size:15px}}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#c7d9e8">| Well Log Workbench</span></div><div class="lr-version">RESEARCH EDITION &nbsp; • &nbsp; 0.4.1</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research edition &nbsp; | &nbsp; 0.4.2</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.72,1.65],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -61,7 +64,7 @@ with project:
   st.caption('Synthetic gamma-ray sample')
  else:
   upload=st.file_uploader('Import log',['png','jpg','jpeg','tif','tiff','pdf'],help='PDF, TIFF, PNG, JPG')
- st.markdown("""<div class="lr-tree"><div class="root">▾ Current project</div><div>&nbsp; ▾ Well datasets</div><div>&nbsp;&nbsp;&nbsp; ▾ Active well</div><div class="selected">&nbsp;&nbsp;&nbsp;&nbsp; ▧ Raster source</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ∿ Recovered curve</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ▥ Evidence / QC</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ⋯ Model estimates</div><div>&nbsp; ▾ Output</div><div>&nbsp;&nbsp;&nbsp; LAS / CSV / Audit</div></div>""",unsafe_allow_html=True)
+ st.markdown("""<div class="lr-tree"><div class="root"><span class="folder">▾</span> Current project</div><div>&nbsp; ▾ Well datasets</div><div>&nbsp;&nbsp;&nbsp; ▾ Active well</div><div class="selected">&nbsp;&nbsp;&nbsp;&nbsp; <span class="raster">▧</span> Raster source</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="curve">∿</span> Recovered curve</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="qc">▥</span> Evidence / QC</div><div>&nbsp;&nbsp;&nbsp;&nbsp; <span class="model">⋯</span> Model estimates</div><div>&nbsp; ▾ Output</div><div>&nbsp;&nbsp;&nbsp; LAS / CSV / Audit</div></div>""",unsafe_allow_html=True)
  st.caption('Single active well · single curve')
  with st.expander('Workflow guide'):
   st.write('1. Import a scan. 2. Confirm the track and scale in Properties. 3. Inspect the aligned tracks. 4. Test missing intervals in Recovery. 5. Validate and export.')
@@ -164,6 +167,7 @@ with studio:
  depth_window=t2.slider('Visible depth interval',float(z0),float(z1),(float(z0),float(z1)),key='range'+hashlib.sha256(repr((key,z0,z1)).encode()).hexdigest()[:12])
  if depth_window[0]>=depth_window[1]: depth_window=(z0,z1)
  st.markdown(f'<div class="lr-status"><span class="lr-ok">● {counts.get("Recovered",0)/n:.1%} recovered</span><span class="lr-warn">Missing {counts.get("Missing",0):,}</span><span>Review {counts.get("Review",0):,}</span><span>Interpolated {counts.get("Interpolated",0):,}</span><span>Samples {n:,}</span></div>',unsafe_allow_html=True)
+ curve_color={"GR":"#16733c","SP":"#2455a4","RHOB":"#a52b35","NPHI":"#2455a4","RT":"#a52b35","RES":"#a52b35","DT":"#70419c"}.get(mnemonic.strip().upper(),"#176c43")
  fig=make_subplots(rows=1,cols=4,shared_yaxes=True,horizontal_spacing=.022,column_widths=[.29,.29,.34,.08],subplot_titles=['Original raster','Trace overlay',mnemonic+' · '+unit,'QC'])
  for col,pic in [(1,original_track),(2,overlay_track)]:
   fig.add_trace(go.Scatter(x=[0,1],y=[z0,z1],mode='markers',marker=dict(opacity=0),hoverinfo='skip',showlegend=False),row=1,col=col)
@@ -171,24 +175,27 @@ with studio:
   fig.add_layout_image(dict(source=pic,xref='x'+suffix,yref='y'+suffix,x=0,y=z0,sizex=1,sizey=z1-z0,xanchor='left',yanchor='top',sizing='stretch',layer='below'))
   fig.update_xaxes(range=[0,1],showticklabels=False,showgrid=False,zeroline=False,fixedrange=True,row=1,col=col)
   fig.update_yaxes(showgrid=False,zeroline=False,row=1,col=col)
- fig.add_trace(go.Scatter(x=df.Value.where(df.Status=='Recovered'),y=df.Depth,mode='lines+markers',marker=dict(size=2,color='#007f77'),line=dict(color='#007f77',width=1.7),name='Recovered',connectgaps=False,hovertemplate='Depth %{y:.2f} '+unit_depth+'<br>Value %{x:.3f} '+unit+'<extra>Recovered</extra>'),row=1,col=3)
- fig.add_trace(go.Scatter(x=df.Value.where(df.Status=='Interpolated'),y=df.Depth,mode='markers',marker=dict(color='#c27b25',size=5),name='Interpolated'),row=1,col=3)
+ fig.add_trace(go.Scatter(x=df.Value.where(df.Status=='Recovered'),y=df.Depth,mode='lines+markers',marker=dict(size=1.5,color=curve_color),line=dict(color=curve_color,width=1.45),name='Recovered',connectgaps=False,hovertemplate='Depth %{y:.2f} '+unit_depth+'<br>Value %{x:.3f} '+unit+'<extra>Recovered</extra>'),row=1,col=3)
+ fig.add_trace(go.Scatter(x=df.Value.where(df.Status=='Interpolated'),y=df.Depth,mode='markers',marker=dict(color='#7850a8',size=5),name='Interpolated'),row=1,col=3)
  missing=df.Status.isin(['Missing','Review']).to_numpy()
  edges=np.flatnonzero(np.diff(np.r_[False,missing,False]))
  for start,end in list(zip(edges[::2],edges[1::2]))[:250]:
   step=(z1-z0)/max(1,n-1); lo=max(z0,float(df.Depth.iloc[start])-step/2); hi=min(z1,float(df.Depth.iloc[end-1])+step/2)
-  fig.add_hrect(y0=lo,y1=hi,fillcolor='#e9ad58',opacity=.20,line_width=0,layer='below',row=1,col=3)
+  fig.add_hrect(y0=lo,y1=hi,fillcolor='#c73833',opacity=.10,line_width=0,layer='below',row=1,col=3)
  qc=df.Status.map({'Missing':0,'Review':1,'Interpolated':2,'Recovered':3}).fillna(0).to_numpy()
- fig.add_trace(go.Heatmap(x=[0],y=df.Depth,z=qc[:,None],customdata=df.Status.to_numpy()[:,None],zmin=-.5,zmax=3.5,colorscale=[[0,'#c54b42'],[.25,'#c54b42'],[.25,'#e4a23a'],[.5,'#e4a23a'],[.5,'#8c71bc'],[.75,'#8c71bc'],[.75,'#4c9b79'],[1,'#4c9b79']],showscale=False,hovertemplate='Depth %{y:.2f}<br>%{customdata}<extra></extra>'),row=1,col=4)
+ fig.add_trace(go.Heatmap(x=[0],y=df.Depth,z=qc[:,None],customdata=df.Status.to_numpy()[:,None],zmin=-.5,zmax=3.5,colorscale=[[0,'#c43c35'],[.25,'#c43c35'],[.25,'#d99424'],[.5,'#d99424'],[.5,'#7850a8'],[.75,'#7850a8'],[.75,'#37834e'],[1,'#37834e']],showscale=False,hovertemplate='Depth %{y:.2f}<br>%{customdata}<extra></extra>'),row=1,col=4)
  fig.update_xaxes(range=[-.5,.5],showticklabels=False,showgrid=False,zeroline=False,fixedrange=True,row=1,col=4)
- fig.update_yaxes(range=[depth_window[1],depth_window[0]],showline=True,linecolor='#8596a5',ticks='outside',tickfont=dict(size=10))
+ fig.update_yaxes(range=[depth_window[1],depth_window[0]],showline=True,linecolor='#737980',ticks='outside',tickfont=dict(size=10,color='#353b41'))
  fig.update_yaxes(title_text=f'Depth ({unit_depth})',title_standoff=5,row=1,col=1)
- fig.update_xaxes(title_text=None,type='log' if scale=='Logarithmic' else 'linear',range=[np.log10(a),np.log10(b)] if scale=='Logarithmic' else [a,b],side='top',gridcolor='#dce4eb',zeroline=False,showline=True,linecolor='#aab9c6',ticks='outside',tickfont=dict(size=10),row=1,col=3)
- fig.update_yaxes(showgrid=True,gridcolor='#e5ebf0',row=1,col=3)
- fig.update_layout(height=590,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(color='#26394b',size=11),margin=dict(l=58,r=15,t=54,b=18),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
- for annotation in fig.layout.annotations: annotation.update(font=dict(size=11,color='#26394b'),y=1.07)
+ fig.update_xaxes(title_text=None,type='log' if scale=='Logarithmic' else 'linear',range=[np.log10(a),np.log10(b)] if scale=='Logarithmic' else [a,b],side='top',gridcolor='#c9cdd1',zeroline=False,showline=True,linecolor='#737980',ticks='outside',tickfont=dict(size=10),row=1,col=3)
+ fig.update_yaxes(showgrid=True,gridcolor='#d5d8dc',row=1,col=3)
+ for ax in [fig.layout.xaxis,fig.layout.xaxis2,fig.layout.xaxis3,fig.layout.xaxis4]:
+  left_edge,right_edge=ax.domain
+  fig.add_shape(type='rect',xref='paper',yref='paper',x0=left_edge,x1=right_edge,y0=0,y1=1,line=dict(color='#92979d',width=.8),fillcolor='rgba(0,0,0,0)',layer='above')
+ fig.update_layout(height=590,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(family='Arial, sans-serif',color='#30353b',size=11),margin=dict(l=58,r=15,t=54,b=18),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
+ for annotation in fig.layout.annotations: annotation.update(font=dict(size=11,color='#30353b'),y=1.07)
  st.plotly_chart(fig,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
- st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#38845e">■ Recovered</span> &nbsp; <span style="color:#c54b42">■ Missing</span> &nbsp; <span style="color:#bc7a1f">■ Review</span> &nbsp; <span style="color:#8c71bc">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink</div>',unsafe_allow_html=True)
+ st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#37834e">■ Recovered</span> &nbsp; <span style="color:#c43c35">■ Missing</span> &nbsp; <span style="color:#a66c17">■ Review</span> &nbsp; <span style="color:#7850a8">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink</div>',unsafe_allow_html=True)
 
  with st.expander('Data table / edit measurements'):
   st.caption('Enter a corrected physical value or remove an extracted value. Manual changes are explicitly labelled; validation metrics below use the original algorithm output only.')
@@ -293,7 +300,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
  st.caption('Use LAS for petrophysical software, CSV for spreadsheet analysis, and the audit files to preserve traceability.')
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.4.1'})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.4.2'})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
  st.markdown('**Field-data candidate:** [Kansas Geological Survey, API 15-011-20285](https://chasm.kgs.ku.edu/ords/qualified.well_page.DisplayWell?f_kid=1002887261) provides a TIFF log and LAS records for the same well. Match the actual curve, logging run and calibration before validation.')
