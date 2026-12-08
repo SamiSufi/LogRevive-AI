@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from PIL import Image, ImageOps, ImageDraw
 from engine import demo, trace, apply_policy, compare, overlay, las_text
+from recovery import suggest_track, reconstruct, blind_test
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
@@ -25,7 +26,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:10px;border-bottom:1px s
 div[data-testid="stFileUploader"] section{border:1px dashed #94a8b2}
 @media(max-width:700px){.lr-mast{padding:18px;align-items:flex-start;flex-direction:column}.lr-title{font-size:25px}.block-container{padding-top:3.8rem}}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-mast"><div><div class="lr-brand">LOGREVIVE / SUBSURFACE DATA STUDIO</div><div class="lr-title">Well log digitisation</div><div class="lr-desc">Turn scanned paper curves into reviewable depth-indexed measurements.</div></div><div class="lr-version">WORKSTATION 02 · PROTOTYPE</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-mast"><div><div class="lr-brand">LOGREVIVE / SUBSURFACE DATA STUDIO</div><div class="lr-title">Well log digitisation</div><div class="lr-desc">Recover original measurements, investigate damaged sections and test model reliability.</div></div><div class="lr-version">WORKSTATION 03 · RESEARCH</div></div>""",unsafe_allow_html=True)
 
 with st.container(border=True):
  source_col, option_col=st.columns([2,3],vertical_alignment='center')
@@ -64,14 +65,22 @@ else:
 if min(image.size)<3:
  st.error('Scan is too small.'); st.stop()
 
-studio, calibration, quality, delivery=st.tabs(['01  Digitisation studio','02  Calibrate & tune','03  Accuracy check','04  Export data'])
+studio, calibration, lab, quality, delivery=st.tabs(['01  Digitise','02  Calibrate','03  Recovery lab','04  Validate','05  Export'])
 is_demo=source=='Try sample log'
 key=digest[:12]+str(image.size)+str(page)+str(rotation)
+geometry=suggest_track(image) if not is_demo else None
 with calibration:
  st.markdown('### Define the measurement scale')
  st.caption('Select one straight, unwrapped curve. Match the rectangle to the track borders and known depth marks on the scan.')
  c_img,c_set=st.columns([1,1],gap='large')
  with c_set:
+  if not is_demo:
+   if geometry is not None:
+    st.caption('Grid boundaries detected. Use them as a starting point only; depth and measurement scale still require confirmation.')
+    if st.button('Use suggested grid boundaries',key='suggest'+key):
+     st.session_state['x'+key]=(geometry[0],geometry[2]); st.session_state['y'+key]=(geometry[1],geometry[3])
+   else:
+    st.caption('No reliable rectangular grid detected. Select the track manually.')
   xs=st.slider('Left and right edges of the curve track',0,image.width-1,(default_roi[0],default_roi[2]),key='x'+key)
   ys=st.slider('Top and bottom depth marks',0,image.height-1,(default_roi[1],default_roi[3]),key='y'+key)
   roi=(xs[0],ys[0],xs[1],ys[1])
@@ -99,11 +108,11 @@ with calibration:
  with c_img:
   preview=image.copy(); ImageDraw.Draw(preview).rectangle(roi,outline=(20,140,240),width=3)
   st.image(preview,caption='Full scan · blue outline marks the chosen track',width=470)
- st.caption('Go back to Digitisation studio after calibration to inspect the extracted curve. Review all measurements before operational use.')
+ st.caption('Go back to Digitise after calibration to inspect the extracted curve. Review all measurements before operational use.')
 
 if not calibrated:
  with studio:
-  st.info('Open Calibrate & tune, match the scan to its original depth and value scale, then confirm calibration. This prevents uncalibrated values from being presented as measurements.')
+  st.info('Open Calibrate, match the scan to its original depth and value scale, then confirm calibration. This prevents uncalibrated values from being presented as measurements.')
  st.stop()
 
 
@@ -121,7 +130,7 @@ auto_image=overlay(image,roi,df)
 box=(roi[0],roi[1],roi[2]+1,roi[3]+1)
 original_track=image.crop(box); overlay_track=auto_image.crop(box)
 with studio:
- st.markdown('### Scan → traced ink → digital measurements')
+ st.markdown('### Recover measurements from the original scan')
  st.caption(f'{name}  ·  {mnemonic} ({unit})  ·  {z0:g}–{z1:g} {unit_depth}  ·  {"Synthetic sample" if is_demo else "User-calibrated scan"}')
  k1,k2,k3,k4=st.columns(4)
  k1.metric('Recovered from ink',f'{counts.get("Recovered",0)/n:.1%}',help='Share of depth samples with accepted raster evidence; not measurement accuracy.')
@@ -153,6 +162,67 @@ with studio:
  with st.expander('Inspect or correct individual measurements'):
   st.caption('Enter a corrected physical value or remove an extracted value. Manual changes are explicitly labelled; validation metrics below use the original algorithm output only.')
   editable=df[['Depth','Value','Status','Evidence score']].copy(); edited=st.data_editor(editable,disabled=['Depth','Status','Evidence score'],num_rows='fixed',hide_index=True,use_container_width=True,key='edit'+hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:16]); changed=~(np.isclose(edited.Value,df.Value,equal_nan=True)); export=df.copy(); export.loc[changed,'Value']=edited.loc[changed,'Value']; export.loc[changed,'Status']=np.where(edited.loc[changed,'Value'].isna(),'Manual removal','Manual correction')
+with lab:
+ st.markdown('### Reconstruct damaged intervals')
+ st.write('The local Gaussian-process model learns the correlation structure of nearby recovered samples. It estimates short gaps only when measured samples bracket both ends. Estimates are not original measurements.')
+ st.warning('The model may miss abrupt geological changes. Its conditional 95% model bands are not field-calibrated confidence intervals. Use independent measurements for decisions.')
+ g1,g2=st.columns([1,2])
+ max_gap=g1.slider('Maximum missing interval (samples)',5,100,35,5)
+ holdout=g2.slider('Blind-test block length (samples)',5,50,20,5)
+ st.caption(f'One sample is about {(z1-z0)/(n-1):.3f} {unit_depth}. Missing intervals over the selected length, gaps at the ends and ambiguous traces remain unresolved.')
+ @st.cache_data(show_spinner=False)
+ def run_lab(data,max_gap,holdout,log):
+  return reconstruct(data,max_gap,log),blind_test(data,holdout,log)
+ with st.spinner('Fitting local models and hiding known blocks for validation…'):
+  # The model uses observed samples only; ignore optional linear fills in df.
+  lab_input=apply_policy(raw_df,threshold,0)
+  estimates,blind=run_lab(lab_input,max_gap,holdout,scale=='Logarithmic')
+ predicted=estimates.Prediction.notna()
+ k1,k2,k3=st.columns(3)
+ k1.metric('Model-estimated samples',int(predicted.sum()))
+ k2.metric('Unresolved missing / review',int(estimates.Status.isin(['Missing','Review']).sum()))
+ k3.metric('Original recovered samples',int(estimates.Observed.notna().sum()))
+ lc,rc=st.columns([2,1])
+ with lc:
+  chart=go.Figure()
+  chart.add_scatter(x=estimates['Model lower'],y=estimates.Depth,mode='lines',line=dict(width=0),name='Model interval lower',showlegend=False,connectgaps=False)
+  chart.add_scatter(x=estimates['Model upper'],y=estimates.Depth,mode='lines',line=dict(width=0),fill='tonextx',fillcolor='rgba(132,100,190,.20)',name='Conditional 95% band',connectgaps=False)
+  chart.add_scatter(x=estimates.Observed,y=estimates.Depth,mode='lines',line=dict(color='#087f78',width=2),name='Recovered from ink',connectgaps=False)
+  chart.add_scatter(x=estimates.Prediction,y=estimates.Depth,mode='lines+markers',line=dict(color='#7952b3',dash='dot',width=2),marker=dict(size=3),name='Model estimate',connectgaps=False)
+  chart.add_scatter(x=estimates['Linear baseline'],y=estimates.Depth,mode='lines',line=dict(color='#b7782c',dash='dash',width=1.5),name='Linear baseline',connectgaps=False)
+  chart.update_yaxes(range=[z1,z0],title=f'Depth ({unit_depth})')
+  chart.update_xaxes(title=f'{mnemonic} ({unit})',type='log' if scale=='Logarithmic' else 'linear')
+  chart.update_layout(height=620,legend=dict(orientation='h',y=-.15),margin=dict(t=20,b=70,l=55,r=10),template='plotly_white')
+  st.plotly_chart(chart,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
+ with rc:
+  st.markdown('**Blind gap challenge**')
+  st.caption('Known recovered blocks are temporarily hidden. Both methods use the remaining data, then are scored against the hidden samples. This tests reconstruction on this scan, not recovery accuracy against true field measurements.')
+  if blind.empty:
+   st.info('Not enough continuous measured samples to run a blind challenge.')
+  else:
+   gp=float(np.mean(np.abs(blind.Prediction-blind.Truth))); lin=float(np.mean(np.abs(blind.Linear-blind.Truth)))
+   rmse=float(np.sqrt(np.mean((blind.Prediction-blind.Truth)**2)))
+   covered=float(((blind.Truth>=blind.Lower)&(blind.Truth<=blind.Upper)).mean())
+   st.metric('Model MAE',f'{gp:.3f} {unit}')
+   st.metric('Linear baseline MAE',f'{lin:.3f} {unit}')
+   st.metric('Model RMSE',f'{rmse:.3f} {unit}')
+   st.metric('Empirical band coverage',f'{covered:.1%}')
+   st.caption(f'{blind.Block.nunique()} hidden blocks / {len(blind)} samples. Tests use accepted raster values as proxy truth.')
+   if gp<lin: st.success('The model has lower MAE than linear interpolation in this challenge.')
+   elif gp>lin: st.warning('Linear interpolation has lower MAE in this challenge. The model is not automatically superior.')
+   else: st.info('Both methods have the same MAE in this challenge.')
+   one=blind[blind.Block==blind.Block.iloc[0]]
+   v=go.Figure()
+   for col,label,colour in [('Truth','Hidden measurements','#203946'),('Prediction','Model','#7952b3'),('Linear','Linear','#b7782c')]:
+    v.add_scatter(x=one.Depth,y=one[col],mode='lines',name=label,line=dict(color=colour))
+   v.update_layout(height=250,template='plotly_white',margin=dict(l=35,r=5,t=10,b=45),legend=dict(orientation='h',y=-.25))
+   st.plotly_chart(v,use_container_width=True,config={'displaylogo':False})
+   st.download_button('Download blind test results',blind.to_csv(index=False),'blind_gap_test.csv','text/csv')
+ if predicted.any():
+  st.download_button('Download model estimates separately',estimates.loc[predicted].to_csv(index=False),'model_estimates_NOT_measurements.csv','text/csv')
+ else:
+  st.caption('No eligible bounded missing intervals for model estimation.')
+ st.caption('Model predictions never enter the measurement LAS/CSV export. Existing optional linear fills remain explicitly labelled in the original CSV.')
 with quality:
  st.markdown('### Compare against known measurements')
  st.caption('Accuracy can only be calculated against a matching reference. Coverage alone does not establish accuracy.')
@@ -181,9 +251,9 @@ with delivery:
  st.markdown('### Download your recovered measurements')
  st.caption('Use LAS for petrophysical software, CSV for spreadsheet analysis, and the audit files to preserve traceability.')
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'studio v0.2'})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'studio v0.3'})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
  st.markdown('**Field-data candidate:** [Kansas Geological Survey, API 15-011-20285](https://chasm.kgs.ku.edu/ords/qualified.well_page.DisplayWell?f_kid=1002887261) provides a TIFF log and LAS records for the same well. Match the actual curve, logging run and calibration before validation.')
 st.divider()
-st.caption('LOGREVIVE AI  /  Computer vision research prototype · Single-curve tracing · Not a trained neural network · No certified field accuracy')
+st.caption('LOGREVIVE AI  /  Computer vision research prototype · Single-curve computer vision + local Gaussian-process modeling · No certified field accuracy')
