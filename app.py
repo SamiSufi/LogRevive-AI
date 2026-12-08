@@ -422,7 +422,7 @@ with properties:
    response=HELP; execute=False
    if kind=='summary': response=summary
    elif kind=='accuracy': response=accuracy
-   elif kind=='gaps': response='\n\n'.join(gap_lines[:12]) if gap_lines else 'No damaged or review intervals detected.'
+   elif kind=='gaps': response=('\n\n'.join(gap_lines[:12])+(f'\n\n{len(gap_lines)-12} more intervals in the QC report.' if len(gap_lines)>12 else '')) if gap_lines else 'No damaged or review intervals detected.'
    elif kind=='report': response='QC report prepared from current results. Use Download QC report below.'
    elif kind=='gap':
     if 1<=value<=len(intervals): response=f'Gap {value} selected. Open LogView to inspect.'; execute=True
@@ -441,6 +441,6 @@ with properties:
    if execute: st.session_state['copilot_pending']=(copilot_id,kind,value)
    st.rerun()
   st.download_button('Download QC report',report,'logrevive_qc.txt','text/plain',key='copilot_report')
-  with st.expander('Command examples'):
+  with st.popover('Command examples'):
    st.write(HELP)
    st.write('Set max gap to 35 samples · Hide estimates · Summarise log')
