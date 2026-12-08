@@ -10,47 +10,55 @@ from recovery import suggest_track, reconstruct, blind_test
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
-.block-container{max-width:none;padding:3.6rem 1rem 1rem}
-header[data-testid="stHeader"]{background:#e8edf2;height:2.75rem}
-[data-testid="stAppViewContainer"]{background:#e8edf2}
-[data-testid="stVerticalBlock"]{gap:.55rem}
-[data-testid="stHorizontalBlock"]{gap:.6rem}
-[data-testid="stVerticalBlockBorderWrapper"]{background:#f9fafb;border-radius:2px}
-[data-testid="stMetric"]{border:1px solid #cfd8df;border-radius:2px;background:#fff;padding:8px}
-[data-testid="stMetricValue"]{font-size:1.35rem;font-variant-numeric:tabular-nums}
-.stMarkdown p,.stCaption{font-size:.83rem}
-.stMarkdown h3{font-size:1.12rem;margin:0;padding:.3rem 0}
+:root{--lr-bg:#f0f3f6;--lr-panel:#ffffff;--lr-border:#cdd6df;--lr-text:#26394b;--lr-muted:#53697b;--lr-blue:#286a98;--lr-navy:#233a50}
+.block-container{max-width:none;padding:3.35rem 1.15rem 1.25rem}
+header[data-testid="stHeader"]{background:var(--lr-bg);height:2.6rem}
+[data-testid="stAppViewContainer"]{background:var(--lr-bg)}
+[data-testid="stVerticalBlock"]{gap:.65rem}
+[data-testid="stHorizontalBlock"]{gap:.75rem;align-items:flex-start}
+[data-testid="stVerticalBlockBorderWrapper"]{background:#fff;border-radius:4px}
+[data-testid="stMetric"]{border:1px solid var(--lr-border);border-radius:4px;background:#fff;padding:10px 12px}
+[data-testid="stMetricValue"]{font-size:1.45rem;font-variant-numeric:tabular-nums}
+.stMarkdown p{font-size:.84rem;line-height:1.5;margin-bottom:.25rem}
+[data-testid="stCaptionContainer"] p,.stCaption{font-size:.78rem;line-height:1.45;color:var(--lr-muted)}
+.stMarkdown h3{font-size:1.12rem;margin:0;padding:.3rem 0;color:var(--lr-text)}
 .stMarkdown h4{font-size:.95rem}
-div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:1px;background:#dce4eb;border:1px solid #b8c4ce;padding:0 3px}
-div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:36px;padding:6px 12px}
-div[data-testid="stTabs"] button[aria-selected="true"]{background:white;color:#145785}
-div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#2176a7}
-[data-testid="stWidgetLabel"] p{font-size:12px!important;font-weight:550}
-[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:3px;min-height:32px;font-size:12px}
-[data-testid="stNumberInput"] input,[data-testid="stTextInput"] input{font-size:13px}
-[data-testid="stExpander"] details{border-radius:2px;border:1px solid #c8d2dc;background:white}
-.lr-top{display:flex;align-items:center;justify-content:space-between;background:#22374b;color:#fff;padding:10px 14px;border:1px solid #1a2d40}
-.lr-brand{display:flex;gap:10px;align-items:center;font-size:17px;font-weight:700;letter-spacing:.02em}
-.lr-icon{display:inline-grid;place-items:center;width:29px;height:29px;background:#287ca9;border:1px solid #79a9c4;font-family:monospace;font-size:18px}
+div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:3px;background:#e1e8ee;border:1px solid var(--lr-border);border-radius:4px;padding:3px 4px 0}
+div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:34px;padding:6px 14px;color:var(--lr-muted);border-radius:3px 3px 0 0}
+div[data-testid="stTabs"] button[aria-selected="true"]{background:white;color:var(--lr-blue)}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:var(--lr-blue);height:2px}
+[data-testid="stWidgetLabel"] p{font-size:12px!important;font-weight:600;color:var(--lr-text);line-height:1.4}
+[data-testid="stWidgetLabel"]{margin-bottom:3px}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:4px;min-height:34px;font-size:12px;border-color:var(--lr-border)}
+[data-testid="stNumberInput"] input,[data-testid="stTextInput"] input{font-size:13px;font-variant-numeric:tabular-nums}
+[data-baseweb="input"],[data-baseweb="select"]>div{border-radius:4px!important}
+[data-testid="stNumberInput"] button{padding-left:7px;padding-right:7px}
+[data-testid="stExpander"] details{border-radius:4px;border:1px solid var(--lr-border);background:white}
+[data-testid="stSlider"]{padding-bottom:4px}
+[data-testid="stPlotlyChart"]{background:white;border:1px solid var(--lr-border);border-radius:4px;overflow:hidden}
+.lr-top{display:flex;align-items:center;justify-content:space-between;background:var(--lr-navy);color:#fff;padding:10px 14px;border:1px solid #1a2d40;border-radius:4px;margin-bottom:5px;min-height:48px}
+.lr-brand{display:flex;gap:10px;align-items:center;font-size:17px;font-weight:700;letter-spacing:.01em}
+.lr-icon{display:inline-grid;place-items:center;width:29px;height:29px;background:#316f99;border:1px solid #83a9c4;border-radius:3px;font-family:monospace;font-size:18px}
 .lr-version{font-size:11px;color:#d4e2ed;letter-spacing:.08em}
-.lr-panel{background:#d5dfe8;border:1px solid #b9c6d1;padding:7px 9px;color:#263e53;font-weight:700;font-size:12px;letter-spacing:.02em}
-.lr-tree{font-family:system-ui,sans-serif;font-size:12px;line-height:1.85;background:white;border:1px solid #cbd5df;padding:9px;color:#344b60}
-.lr-tree .root{font-weight:700;color:#23445e}
-.lr-tree .selected{background:#e1edf7;border-left:3px solid #2c7da9;padding-left:5px}
-.lr-status{display:flex;gap:14px;flex-wrap:wrap;background:#dfe7ed;border:1px solid #b9c6d0;padding:7px 10px;font-size:11px;font-family:monospace;color:#2b4256}
-.lr-ok{color:#12644b;font-weight:bold}.lr-warn{color:#985c1a;font-weight:bold}
-.lr-trackhead{border:1px solid #b9c6d0;background:#fff;padding:7px 9px;font-size:12px;color:#30485d}
-.lr-section{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:#52687b}
-.lr-note{font-size:12px;color:#4a6072}
+.lr-panel{background:#dfe7ee;border:1px solid var(--lr-border);border-radius:4px;padding:8px 10px;color:var(--lr-navy);font-weight:700;font-size:12px;letter-spacing:.015em;min-height:35px;display:flex;align-items:center}
+.lr-tree{font-family:inherit;font-size:12px;line-height:1.85;background:white;border:1px solid var(--lr-border);border-radius:4px;padding:10px;color:var(--lr-text)}
+.lr-tree .root{font-weight:700;color:var(--lr-navy)}
+.lr-tree .selected{background:#e5eef6;border-left:3px solid var(--lr-blue);padding-left:5px}
+.lr-status{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--lr-border);border-radius:4px;padding:9px 10px;font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums;color:var(--lr-text)}
+.lr-ok{color:#246e58;font-weight:650}.lr-warn{color:#96512e;font-weight:600}
+.lr-trackhead{border:1px solid var(--lr-border);border-radius:4px;background:#fff;padding:8px 10px;font-size:11px;color:var(--lr-text);line-height:1.7}
+.lr-section{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:var(--lr-muted)}
+.lr-note{font-size:12px;color:var(--lr-muted)}
+@media(max-width:850px){.block-container{padding-left:.65rem;padding-right:.65rem}.lr-version{font-size:9px}.lr-brand{font-size:15px}}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#c7d9e8">| Well Log Workbench</span></div><div class="lr-version">RESEARCH EDITION &nbsp; • &nbsp; 0.4</div></div>""",unsafe_allow_html=True)
-project, workspace, properties = st.columns([1.25,4.65,1.65],gap='small')
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#c7d9e8">| Well Log Workbench</span></div><div class="lr-version">RESEARCH EDITION &nbsp; • &nbsp; 0.4.1</div></div>""",unsafe_allow_html=True)
+project, workspace, properties = st.columns([1.23,4.72,1.65],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
  source=st.radio('Data source',['Try sample log','Upload a well log'],key='workbench_source')
  if source=='Try sample log':
   damaged=st.toggle('Damaged scan',True)
-  st.caption('Synthetic GR training example')
+  st.caption('Synthetic gamma-ray sample')
  else:
   upload=st.file_uploader('Import log',['png','jpg','jpeg','tif','tiff','pdf'],help='PDF, TIFF, PNG, JPG')
  st.markdown("""<div class="lr-tree"><div class="root">▾ Current project</div><div>&nbsp; ▾ Well datasets</div><div>&nbsp;&nbsp;&nbsp; ▾ Active well</div><div class="selected">&nbsp;&nbsp;&nbsp;&nbsp; ▧ Raster source</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ∿ Recovered curve</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ▥ Evidence / QC</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ⋯ Model estimates</div><div>&nbsp; ▾ Output</div><div>&nbsp;&nbsp;&nbsp; LAS / CSV / Audit</div></div>""",unsafe_allow_html=True)
@@ -91,7 +99,7 @@ key=digest[:12]+str(image.size)+str(page)+str(rotation)
 geometry=suggest_track(image) if not is_demo else None
 with properties:
  st.markdown('<div class="lr-panel">▾ Curve properties</div>',unsafe_allow_html=True)
- st.caption('Confirm track edges and scales before extracting.')
+ st.caption('Set track boundaries and measurement scales.')
  with st.container():
   if not is_demo:
    if geometry is not None:
@@ -156,7 +164,7 @@ with studio:
  depth_window=t2.slider('Visible depth interval',float(z0),float(z1),(float(z0),float(z1)),key='range'+hashlib.sha256(repr((key,z0,z1)).encode()).hexdigest()[:12])
  if depth_window[0]>=depth_window[1]: depth_window=(z0,z1)
  st.markdown(f'<div class="lr-status"><span class="lr-ok">● {counts.get("Recovered",0)/n:.1%} recovered</span><span class="lr-warn">Missing {counts.get("Missing",0):,}</span><span>Review {counts.get("Review",0):,}</span><span>Interpolated {counts.get("Interpolated",0):,}</span><span>Samples {n:,}</span></div>',unsafe_allow_html=True)
- fig=make_subplots(rows=1,cols=4,shared_yaxes=True,horizontal_spacing=.015,column_widths=[.29,.29,.33,.09],subplot_titles=['RASTER','TRACE OVERLAY',mnemonic+' · '+unit,'QC'])
+ fig=make_subplots(rows=1,cols=4,shared_yaxes=True,horizontal_spacing=.022,column_widths=[.29,.29,.34,.08],subplot_titles=['Original raster','Trace overlay',mnemonic+' · '+unit,'QC'])
  for col,pic in [(1,original_track),(2,overlay_track)]:
   fig.add_trace(go.Scatter(x=[0,1],y=[z0,z1],mode='markers',marker=dict(opacity=0),hoverinfo='skip',showlegend=False),row=1,col=col)
   suffix='' if col==1 else str(col)
@@ -174,10 +182,11 @@ with studio:
  fig.add_trace(go.Heatmap(x=[0],y=df.Depth,z=qc[:,None],customdata=df.Status.to_numpy()[:,None],zmin=-.5,zmax=3.5,colorscale=[[0,'#c54b42'],[.25,'#c54b42'],[.25,'#e4a23a'],[.5,'#e4a23a'],[.5,'#8c71bc'],[.75,'#8c71bc'],[.75,'#4c9b79'],[1,'#4c9b79']],showscale=False,hovertemplate='Depth %{y:.2f}<br>%{customdata}<extra></extra>'),row=1,col=4)
  fig.update_xaxes(range=[-.5,.5],showticklabels=False,showgrid=False,zeroline=False,fixedrange=True,row=1,col=4)
  fig.update_yaxes(range=[depth_window[1],depth_window[0]],showline=True,linecolor='#8596a5',ticks='outside',tickfont=dict(size=10))
- fig.update_yaxes(title_text=f'Depth ({unit_depth})',row=1,col=1)
- fig.update_xaxes(title_text=f'{mnemonic} ({unit})',type='log' if scale=='Logarithmic' else 'linear',range=[np.log10(a),np.log10(b)] if scale=='Logarithmic' else [a,b],side='top',gridcolor='#dce5e9',zeroline=False,row=1,col=3)
- fig.update_layout(height=650,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(color='#263f4c',size=10),margin=dict(l=48,r=8,t=57,b=15),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
- for annotation in fig.layout.annotations: annotation.update(font=dict(size=10,color='#263f4c'))
+ fig.update_yaxes(title_text=f'Depth ({unit_depth})',title_standoff=5,row=1,col=1)
+ fig.update_xaxes(title_text=None,type='log' if scale=='Logarithmic' else 'linear',range=[np.log10(a),np.log10(b)] if scale=='Logarithmic' else [a,b],side='top',gridcolor='#dce4eb',zeroline=False,showline=True,linecolor='#aab9c6',ticks='outside',tickfont=dict(size=10),row=1,col=3)
+ fig.update_yaxes(showgrid=True,gridcolor='#e5ebf0',row=1,col=3)
+ fig.update_layout(height=590,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(color='#26394b',size=11),margin=dict(l=58,r=15,t=54,b=18),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
+ for annotation in fig.layout.annotations: annotation.update(font=dict(size=11,color='#26394b'),y=1.07)
  st.plotly_chart(fig,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
  st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#38845e">■ Recovered</span> &nbsp; <span style="color:#c54b42">■ Missing</span> &nbsp; <span style="color:#bc7a1f">■ Review</span> &nbsp; <span style="color:#8c71bc">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink</div>',unsafe_allow_html=True)
 
@@ -284,7 +293,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
  st.caption('Use LAS for petrophysical software, CSV for spreadsheet analysis, and the audit files to preserve traceability.')
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.4'})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.4.1'})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
  st.markdown('**Field-data candidate:** [Kansas Geological Survey, API 15-011-20285](https://chasm.kgs.ku.edu/ords/qualified.well_page.DisplayWell?f_kid=1002887261) provides a TIFF log and LAS records for the same well. Match the actual curve, logging run and calibration before validation.')
