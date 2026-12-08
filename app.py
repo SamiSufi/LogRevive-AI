@@ -80,7 +80,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#176a9f;heig
 .lr-chat.assistant{background:#f8fbfe}
 .lr-chat.user{background:#d9ecfb}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8.1</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -167,6 +167,7 @@ with properties:
   continuity=st.slider('Continuity penalty',0.0,.4,.09,.01)
   threshold=st.slider('Minimum evidence score',0.,1.,.35,.05)
   gap=st.slider('Fill short missing gaps (samples; optional)',0,50,0)
+  exclude_blank=st.checkbox('Detect blank curve ends',value=True,help='Separate sustained blank edges from interior gaps. Turn off if the ends are known to contain missing measurements.')
   st.caption('Evidence score is a heuristic, not a probability. Filled gaps are labelled as interpolated.')
  ready=all(v is not None for v in (z0,z1,a,b,unit_depth,color,scale)) and bool(mnemonic.strip() and unit.strip())
  if ready:
@@ -206,11 +207,11 @@ if not calibrated:
 
 
 @st.cache_data(show_spinner=False)
-def cached_trace(png,roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale):
- return trace(Image.open(io.BytesIO(png)),roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale)
+def cached_trace(png,roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale,exclude_blank):
+ return trace(Image.open(io.BytesIO(png)),roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale,exclude_blank_ends=exclude_blank)
 try:
  with st.spinner('Tracing ink evidence through depth…'):
-  raw_df=cached_trace(buf.getvalue(),roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale); df=apply_policy(raw_df,threshold,gap)
+  raw_df=cached_trace(buf.getvalue(),roi,z0,z1,a,b,color,sensitivity,jump,continuity,scale,exclude_blank); df=apply_policy(raw_df,threshold,gap)
 except ValueError as e: st.error(str(e)); st.stop()
 
 @st.cache_data(show_spinner=False)
@@ -227,6 +228,11 @@ if pending and pending[0]==copilot_id:
 main_gap=int(st.session_state.get('recovery_gap',35))
 estimates=cached_estimates(lab_input,main_gap,scale=='Logarithmic')
 n=len(df); counts=df.Status.value_counts()
+outside=df.Status.eq('Outside visible trace')
+active_n=int((~outside).sum()); outside_n=int(outside.sum())
+active_depth=df.loc[~outside,'Depth']
+visible_range=f'{active_depth.iloc[0]:.1f}–{active_depth.iloc[-1]:.1f} {unit_depth}' if active_n else 'Not detected'
+coverage=counts.get('Recovered',0)/max(1,active_n)
 auto_image=overlay(image,roi,df)
 box=(roi[0],roi[1],roi[2]+1,roi[3]+1)
 original_track=image.crop(box); overlay_track=auto_image.crop(box)
@@ -259,7 +265,7 @@ with studio:
   v=intervals[choices.index(nav)-2]; padding=max((v['bottom']-v['top'])*2,(z1-z0)*.035)
   depth_window=(max(z0,v['top']-padding),min(z1,v['bottom']+padding))
  show_predictions=st.checkbox('Show model estimates',value=True,key='show_predictions')
- st.markdown(f'<div class="lr-status"><span class="lr-ok">● {counts.get("Recovered",0)/n:.1%} recovered</span><span class="lr-warn">Missing {counts.get("Missing",0):,}</span><span>Review {counts.get("Review",0):,}</span><span>Interpolated {counts.get("Interpolated",0):,}</span><span>Samples {n:,}</span></div>',unsafe_allow_html=True)
+ st.markdown(f'<div class="lr-status"><span class="lr-ok">● {coverage:.1%} coverage</span><span class="lr-warn">Missing {counts.get("Missing",0):,}</span><span>Review {counts.get("Review",0):,}</span><span>Interpolated {counts.get("Interpolated",0):,}</span><span>In trace {active_n:,}</span><span>Outside {outside_n:,}</span></div>',unsafe_allow_html=True)
  curve_color={"GR":"#16733c","SP":"#2455a4","RHOB":"#a52b35","NPHI":"#2455a4","RT":"#a52b35","RES":"#a52b35","DT":"#70419c"}.get(mnemonic.strip().upper(),"#176c43")
  fig=make_subplots(rows=1,cols=4,shared_yaxes=True,horizontal_spacing=.022,column_widths=[.29,.29,.34,.08],subplot_titles=['Original raster','Trace overlay',mnemonic+' · '+unit,'QC'])
  for col,pic in [(1,original_track),(2,overlay_track)]:
@@ -277,8 +283,12 @@ with studio:
  for start,end in list(zip(edges[::2],edges[1::2]))[:250]:
   step=(z1-z0)/max(1,n-1); lo=max(z0,float(df.Depth.iloc[start])-step/2); hi=min(z1,float(df.Depth.iloc[end-1])+step/2)
   fig.add_hrect(y0=lo,y1=hi,fillcolor='#c73833',opacity=.10,line_width=0,layer='below',row=1,col=3)
- qc=df.Status.map({'Missing':0,'Review':1,'Interpolated':2,'Recovered':3}).fillna(0).to_numpy()
- fig.add_trace(go.Heatmap(x=[0],y=df.Depth,z=qc[:,None],customdata=df.Status.to_numpy()[:,None],zmin=-.5,zmax=3.5,colorscale=[[0,'#c43c35'],[.25,'#c43c35'],[.25,'#d99424'],[.5,'#d99424'],[.5,'#7850a8'],[.75,'#7850a8'],[.75,'#37834e'],[1,'#37834e']],showscale=False,hovertemplate='Depth %{y:.2f}<br>%{customdata}<extra></extra>'),row=1,col=4)
+ blank_edges=np.flatnonzero(np.diff(np.r_[False,outside.to_numpy(),False]))
+ for start,end in zip(blank_edges[::2],blank_edges[1::2]):
+  step=(z1-z0)/max(1,n-1); lo=max(z0,float(df.Depth.iloc[start])-step/2); hi=min(z1,float(df.Depth.iloc[end-1])+step/2)
+  fig.add_hrect(y0=lo,y1=hi,fillcolor='#a3aeb8',opacity=.17,line_width=0,layer='below',row=1,col=3)
+ qc=df.Status.map({'Outside visible trace':0,'Missing':1,'Review':2,'Interpolated':3,'Recovered':4}).fillna(1).to_numpy()
+ fig.add_trace(go.Heatmap(x=[0],y=df.Depth,z=qc[:,None],customdata=df.Status.to_numpy()[:,None],zmin=-.5,zmax=4.5,colorscale=[[0,'#b6c0ca'],[.2,'#b6c0ca'],[.2,'#c43c35'],[.4,'#c43c35'],[.4,'#d99424'],[.6,'#d99424'],[.6,'#7850a8'],[.8,'#7850a8'],[.8,'#37834e'],[1,'#37834e']],showscale=False,hovertemplate='Depth %{y:.2f}<br>%{customdata}<extra></extra>'),row=1,col=4)
  fig.update_xaxes(range=[-.5,.5],showticklabels=False,showgrid=False,zeroline=False,fixedrange=True,row=1,col=4)
  fig.update_yaxes(range=[depth_window[1],depth_window[0]],showline=True,linecolor='#737980',ticks='outside',tickfont=dict(size=10,color='#353b41'))
  fig.update_yaxes(title_text=f'Depth ({unit_depth})',title_standoff=5,row=1,col=1)
@@ -290,15 +300,16 @@ with studio:
  fig.update_layout(height=590,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(family='Arial, sans-serif',color='#30353b',size=11),margin=dict(l=58,r=15,t=54,b=18),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
  for annotation in fig.layout.annotations: annotation.update(font=dict(size=11,color='#30353b'),y=1.07)
  st.plotly_chart(fig,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
- st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#37834e">■ Recovered</span> &nbsp; <span style="color:#c43c35">■ Missing</span> &nbsp; <span style="color:#a66c17">■ Review</span> &nbsp; <span style="color:#7850a8">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink &nbsp;|&nbsp; <span style="color:#b043a1">··· Model estimate (not measured)</span></div>',unsafe_allow_html=True)
+ st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#778694">■ Outside visible trace</span> &nbsp; <span style="color:#37834e">■ Recovered</span> &nbsp; <span style="color:#c43c35">■ Missing</span> &nbsp; <span style="color:#a66c17">■ Review</span> &nbsp; <span style="color:#7850a8">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink &nbsp;|&nbsp; <span style="color:#b043a1">··· Model estimate (not measured)</span></div>',unsafe_allow_html=True)
 
+ if outside_n: st.caption(f'Visible trace: {visible_range}. Blank ends excluded from coverage and recovery.')
  with st.expander(f'Damaged intervals ({len(intervals)})'):
   if intervals:
    st.dataframe(pd.DataFrame(intervals).rename(columns={'top':f'Top ({unit_depth})','bottom':f'Bottom ({unit_depth})','samples':'Samples','estimated':'Estimated','status':'Status'}),hide_index=True,use_container_width=True)
   else: st.write('No missing or review intervals.')
  with st.expander('Data table / edit measurements'):
   st.caption('Enter a corrected physical value or remove an extracted value. Manual changes are explicitly labelled; validation metrics below use the original algorithm output only.')
-  editable=df[['Depth','Value','Status','Evidence score']].copy(); edited=st.data_editor(editable,disabled=['Depth','Status','Evidence score'],num_rows='fixed',hide_index=True,use_container_width=True,key='edit'+hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:16]); changed=~(np.isclose(edited.Value,df.Value,equal_nan=True)); export=df.copy(); export.loc[changed,'Value']=edited.loc[changed,'Value']; export.loc[changed,'Status']=np.where(edited.loc[changed,'Value'].isna(),'Manual removal','Manual correction')
+  editable=df[['Depth','Value','Status','Evidence score']].copy(); edited=st.data_editor(editable,disabled=['Depth','Status','Evidence score'],num_rows='fixed',hide_index=True,use_container_width=True,key='edit'+hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:16]); changed=(~np.isclose(edited.Value,df.Value,equal_nan=True)) & ~outside.to_numpy(); export=df.copy(); export.loc[changed,'Value']=edited.loc[changed,'Value']; export.loc[changed,'Status']=np.where(edited.loc[changed,'Value'].isna(),'Manual removal','Manual correction')
 with lab:
  st.markdown('### Reconstruct damaged intervals')
  st.warning('Model estimates are not measurements. Uncertainty bands are not field-calibrated.')
@@ -307,7 +318,7 @@ with lab:
  g1,g2=st.columns([1,2])
  max_gap=g1.slider('Maximum missing interval (samples)',5,100,35,5,key='recovery_gap')
  holdout=g2.slider('Blind-test block length (samples)',5,50,20,5)
- st.caption(f'Sample spacing: {(z1-z0)/(n-1):.3f} {unit_depth}. Long or unbounded gaps remain unresolved.')
+ st.caption(f'Sample spacing: {(z1-z0)/(n-1):.3f} {unit_depth}. Blank ends are excluded; long internal gaps remain unresolved.')
  @st.cache_data(show_spinner=False)
  def run_lab(data,max_gap,holdout,log):
   return reconstruct(data,max_gap,log),blind_test(data,holdout,log)
@@ -358,7 +369,7 @@ with lab:
    st.plotly_chart(v,use_container_width=True,config={'displaylogo':False})
    st.download_button('Download blind test results',blind.to_csv(index=False),'blind_gap_test.csv','text/csv')
  if predicted.any():
-  st.download_button('Download model estimates separately',estimates.loc[predicted].to_csv(index=False),'model_estimates_NOT_measurements.csv','text/csv')
+  st.download_button('Download model estimates separately',estimates.loc[predicted].to_csv(index=False),'model_estimates_NOT_measurements.csv','text/csv',disabled=not confirmed)
  else:
   st.caption('No eligible bounded missing intervals for model estimation.')
  st.caption('Model predictions never enter the measurement LAS/CSV export. Existing optional linear fills remain explicitly labelled in the original CSV.')
@@ -406,14 +417,14 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8','automatic_suggestions':hints})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8.1','automatic_suggestions':hints,'exclude_blank_ends':exclude_blank,'outside_visible_trace_samples':outside_n,'visible_depth_range':[float(active_depth.iloc[0]),float(active_depth.iloc[-1])] if active_n else None,'coverage_within_visible_trace':float(coverage)})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv',disabled=not confirmed); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain',disabled=not confirmed); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json',disabled=not confirmed); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  if not confirmed: st.info('Confirm the detected calibration to export numerical data.')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
 with project:
  st.markdown('<div class="lr-panel">▾ Dataset summary</div>',unsafe_allow_html=True)
- st.markdown(f'<div class="lr-summary"><dl><dt>Curve</dt><dd>{escape(mnemonic)}</dd><dt>Unit</dt><dd>{escape(unit)}</dd><dt>Depth</dt><dd>{z0:g}–{z1:g} {escape(unit_depth)}</dd><dt>Samples</dt><dd>{n:,}</dd><dt>Gaps</dt><dd>{len(intervals)}</dd></dl></div>',unsafe_allow_html=True)
+ st.markdown(f'<div class="lr-summary"><dl><dt>Curve</dt><dd>{escape(mnemonic)}</dd><dt>Unit</dt><dd>{escape(unit)}</dd><dt>Depth</dt><dd>{z0:g}–{z1:g} {escape(unit_depth)}</dd><dt>Visible trace</dt><dd>{escape(visible_range)}</dd><dt>In trace</dt><dd>{active_n:,}</dd><dt>Outside</dt><dd>{outside_n:,}</dd><dt>Gaps</dt><dd>{len(intervals)}</dd></dl></div>',unsafe_allow_html=True)
  with st.expander('About'):
   st.write('Research prototype. Single- and multi-curve digitisation and Gaussian-process estimates. Not certified for operational interpretation.')
 
@@ -444,7 +455,7 @@ with properties:
   observed=int(lab_input.Status.eq('Recovered').sum())
   predicted_count=int(estimates.Prediction.notna().sum())
   unresolved=int(lab_input.Status.isin(['Missing','Review']).sum())-predicted_count
-  summary=f'{mnemonic} ({unit}) · {z0:g}–{z1:g} {unit_depth}. {observed:,}/{n:,} samples recovered from ink ({observed/n:.1%}); {len(intervals)} damaged/review intervals; {predicted_count} model estimates; {unresolved} unresolved. Estimates are not measurements.'
+  summary=f'{mnemonic} ({unit}) · {z0:g}–{z1:g} {unit_depth}. visible trace {visible_range}; {observed:,}/{active_n:,} samples recovered from ink ({observed/max(1,active_n):.1%}); {outside_n:,} blank-end samples excluded; {len(intervals)} damaged/review intervals; {predicted_count} model estimates; {unresolved} unresolved. Estimates are not measurements.'
   accuracy='No matching confirmed reference. Coverage is not accuracy. Upload a reference in QC / Validate.'
   if qc_metrics is not None:
    accuracy=f'{qc_origin}: MAE {qc_metrics["mae"]:.3f} {unit}, RMSE {qc_metrics["rmse"]:.3f} {unit}, R² {qc_metrics["r2"]:.5f}; {qc_metrics["n"]:,} compared samples. Digitisation only.'
