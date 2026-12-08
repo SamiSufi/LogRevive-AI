@@ -14,60 +14,73 @@ from copilot import local_intent, model_plan, HELP
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
-:root{--lr-bg:#e4e5e7;--lr-panel:#f7f7f8;--lr-border:#aeb4bb;--lr-text:#22272d;--lr-muted:#515962;--lr-blue:#245f9b;--lr-steel:#424a54;--lr-rule:#c5c9ce}
+:root{--lr-bg:#e8eff5;--lr-panel:#f7faff;--lr-border:#b8c9d9;--lr-text:#203448;--lr-muted:#52677b;--lr-blue:#176a9f;--lr-steel:#314b63;--lr-rule:#cfdae5}
 .block-container{max-width:none;padding:3.1rem .75rem 1rem}
-header[data-testid="stHeader"]{background:#e4e5e7;height:2.5rem}
+header[data-testid="stHeader"]{background:#e8eff5;height:2.5rem}
 [data-testid="stAppViewContainer"]{background:var(--lr-bg);color:var(--lr-text)}
 [data-testid="stVerticalBlock"]{gap:.85rem}
 [data-testid="stHorizontalBlock"]{gap:.55rem;align-items:flex-start}
-[data-testid="stVerticalBlockBorderWrapper"]{background:#f7f7f8;border-radius:1px}
-[data-testid="stMetric"]{border:1px solid var(--lr-border);border-radius:1px;background:white;padding:8px 10px}
+[data-testid="stVerticalBlockBorderWrapper"]{background:#f7faff;border-radius:4px}
+[data-testid="stMetric"]{border:1px solid var(--lr-border);border-radius:4px;background:white;padding:8px 10px}
 [data-testid="stMetricValue"]{font-size:1.35rem;font-variant-numeric:tabular-nums}
 .stMarkdown p{font-size:.83rem;line-height:1.5}
-[data-testid="stCaptionContainer"] p,.stCaption{font-size:.78rem;line-height:1.5!important;color:#46515b!important;overflow-wrap:anywhere;white-space:normal}
+[data-testid="stCaptionContainer"] p,.stCaption{font-size:.78rem;line-height:1.5!important;color:#465c70!important;overflow-wrap:anywhere;white-space:normal}
 .stMarkdown h3{font-size:1.08rem;margin:0;padding:.3rem 0;color:var(--lr-text)}
 .stMarkdown h4{font-size:.94rem}
-div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:0;background:linear-gradient(#f9f9fa,#d8dade);border:1px solid #aeb4bb;border-bottom-color:#9299a1;border-radius:0;padding:3px 4px 0}
-div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:34px;padding:6px 13px;color:#343b43;border:1px solid transparent;border-radius:1px 1px 0 0}
-div[data-testid="stTabs"] button[aria-selected="true"]{background:#fff;border-color:#aeb4bb;border-bottom-color:#fff;color:#174a7b}
-div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;height:2px}
+div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:0;background:linear-gradient(#f9fcff,#e0ebf5);border:1px solid #b8c9d9;border-bottom-color:#a7bacb;border-radius:3px;padding:3px 4px 0}
+div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:34px;padding:6px 13px;color:#344c62;border:1px solid transparent;border-radius:4px 1px 0 0}
+div[data-testid="stTabs"] button[aria-selected="true"]{background:#fff;border-color:#b8c9d9;border-bottom-color:#fff;color:#155d91}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#176a9f;height:2px}
 [data-testid="stWidgetLabel"] p{font-size:12px!important;font-weight:600;color:var(--lr-text);line-height:1.35}
 [data-testid="stWidgetLabel"]{margin-bottom:2px}
-[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:2px;min-height:32px;font-size:12px;border-color:#aeb4bb;background:linear-gradient(#fff,#e7e9eb);color:#26313b}
-[data-testid="stButton"] button:hover,[data-testid="stDownloadButton"] button:hover{background:#edf3fa;border-color:#245f9b}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:2px;min-height:32px;font-size:12px;border-color:#b8c9d9;background:linear-gradient(#fff,#edf4fa);color:#29465e}
+[data-testid="stButton"] button:hover,[data-testid="stDownloadButton"] button:hover{background:#dceefa;border-color:#176a9f}
 [data-testid="stNumberInput"] input,[data-testid="stTextInput"] input{font-size:13px;font-variant-numeric:tabular-nums}
-[data-baseweb="input"],[data-baseweb="select"]>div{border-radius:1px!important;border-color:#aeb4bb!important;background:#fff}
-[data-testid="stNumberInput"] button{padding-left:6px;padding-right:6px;background:#f3f4f5}
-[data-testid="stExpander"] details{border-radius:1px;border:1px solid var(--lr-border);background:#f8f8f9}
+[data-baseweb="input"],[data-baseweb="select"]>div{border-radius:4px!important;border-color:#b8c9d9!important;background:#fff}
+[data-testid="stNumberInput"] button{padding-left:6px;padding-right:6px;background:#eff5fa}
+[data-testid="stExpander"] details{border-radius:4px;border:1px solid var(--lr-border);background:#f6faff}
 [data-testid="stSlider"]{padding-bottom:3px}
-[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #939ba4;border-radius:0;overflow:hidden}
-.lr-top{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#505965,#343b44);color:#fff;padding:8px 12px;border:1px solid #303740;border-radius:1px;min-height:42px}
+[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #9bb0c2;border-radius:3px;overflow:hidden}
+.lr-top{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#234965,#18344d);color:#fff;padding:8px 12px;border:1px solid #18344d;border-radius:4px;min-height:42px}
 .lr-brand{display:flex;gap:9px;align-items:center;font-size:16px;font-weight:650;letter-spacing:.015em}
-.lr-icon{display:inline-grid;place-items:center;width:26px;height:26px;background:#f6f7f8;color:#285d85;border:1px solid #aab3bd;border-radius:1px;font-family:monospace;font-size:18px}
-.lr-version{font-size:11px;color:#e0e4e8;letter-spacing:.04em}
-.lr-panel{background:linear-gradient(#f5f5f6,#d7dade);border:1px solid var(--lr-border);border-radius:0;padding:6px 8px;color:#2d353e;font-weight:650;font-size:12px;min-height:32px;display:flex;align-items:center;margin-bottom:5px;box-sizing:border-box}
-.lr-tree{font-family:inherit;font-size:12px;line-height:1.85;background:#fff;border:1px solid var(--lr-border);border-radius:0;padding:8px;color:var(--lr-text)}
-.lr-tree .root{font-weight:700;color:#303943}
-.lr-tree .selected{background:#d5e5f5;border-left:3px solid #245f9b;padding-left:5px}
+.lr-icon{display:inline-grid;place-items:center;width:26px;height:26px;background:#eaf5fd;color:#176a9f;border:1px solid #9bbbd5;border-radius:4px;font-family:monospace;font-size:18px}
+.lr-version{font-size:11px;color:#d5e6f3;letter-spacing:.04em}
+.lr-panel{background:linear-gradient(#f4f9fd,#dce9f4);border:1px solid var(--lr-border);border-radius:3px;padding:6px 8px;color:#28465f;font-weight:650;font-size:12px;min-height:32px;display:flex;align-items:center;margin-bottom:5px;box-sizing:border-box}
+.lr-tree{font-family:inherit;font-size:12px;line-height:1.85;background:#fff;border:1px solid var(--lr-border);border-radius:3px;padding:8px;color:var(--lr-text)}
+.lr-tree .root{font-weight:700;color:#28465f}
+.lr-tree .selected{background:#d7eafa;border-left:3px solid #176a9f;padding-left:5px}
 .lr-tree .folder{color:#997323;font-weight:650}
 .lr-tree .raster{color:#687580}.lr-tree .curve{color:#16733c}.lr-tree .qc{color:#a66c17}.lr-tree .model{color:#67479b}
-.lr-status{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#f4f5f6;border:1px solid var(--lr-border);border-radius:0;padding:7px 9px;font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums;color:#343b43}
+.lr-status{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#f0f6fb;border:1px solid var(--lr-border);border-radius:3px;padding:7px 9px;font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums;color:#344c62}
 .lr-ok{color:#17603a;font-weight:650}.lr-warn{color:#a42a29;font-weight:650}
-.lr-trackhead{border:1px solid var(--lr-border);border-radius:0;background:#f7f7f8;padding:7px 9px;font-size:11px;color:var(--lr-text);line-height:1.65}
+.lr-trackhead{border:1px solid var(--lr-border);border-radius:3px;background:#f7faff;padding:7px 9px;font-size:11px;color:var(--lr-text);line-height:1.65}
 .lr-section{font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;color:var(--lr-muted)}
 .lr-note{font-size:12px;color:var(--lr-muted)}
 @media(max-width:850px){.block-container{padding-left:.5rem;padding-right:.5rem}.lr-version{font-size:9px}.lr-brand{font-size:15px}}
 .lr-summary{background:#fff;border:1px solid var(--lr-border);padding:10px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.lr-summary dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;margin:4px 0 0}.lr-summary dt{color:#525c66}.lr-summary dd{margin:0;font-weight:550;text-align:right;font-variant-numeric:tabular-nums}
-.lr-context{background:#f7f7f8;border-left:3px solid #245f9b;padding:7px 9px;line-height:1.5;font-size:12px;color:#343b43;overflow-wrap:anywhere}
+.lr-summary dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;margin:4px 0 0}.lr-summary dt{color:#52677b}.lr-summary dd{margin:0;font-weight:550;text-align:right;font-variant-numeric:tabular-nums}
+.lr-context{background:#f7faff;border-left:3px solid #176a9f;padding:7px 9px;line-height:1.5;font-size:12px;color:#344c62;overflow-wrap:anywhere}
 .lr-state{font-size:12px;color:#17603a;padding:6px 4px;line-height:1.5;font-weight:600}
 [data-testid="stCaptionContainer"]{min-height:1.2rem;padding:3px 0 5px;box-sizing:border-box}
-.lr-chat{padding:9px 10px;border:1px solid #d3d8df;line-height:1.5;font-size:12px;white-space:normal;overflow-wrap:anywhere;border-radius:7px;margin:2px 0;box-sizing:border-box}
-.lr-chat.assistant{background:#fff;color:#29333e;margin-right:12px}
-.lr-chat.user{background:#dce9f6;color:#203f60;border-color:#c2d4e5;margin-left:22px}
+.lr-chat{padding:9px 10px;border:1px solid #c7d8e6;line-height:1.5;font-size:12px;white-space:normal;overflow-wrap:anywhere;border-radius:7px;margin:2px 0;box-sizing:border-box}
+.lr-chat.assistant{background:#fff;color:#243f56;margin-right:12px}
+.lr-chat.user{background:#d6ebfc;color:#1b466b;border-color:#b5d3e9;margin-left:22px}
 .lr-chatmode{font-size:11px;line-height:1.5;padding:9px 0;color:#28644c;font-weight:600;white-space:normal}
+
+[data-testid="stAppViewContainer"]{background:var(--lr-bg)}
+[data-testid="stButton"] button[kind="primary"],[data-testid="stFormSubmitButton"] button[kind="primary"]{background:#176a9f!important;color:#fff!important;border:1px solid #135b89!important}
+[data-testid="stButton"] button[kind="primary"]:hover,[data-testid="stFormSubmitButton"] button[kind="primary"]:hover{background:#13557f!important;color:white!important}
+[data-testid="stFileUploaderDropzone"]{background:#f8fbfe;border:1px dashed #a4bbce;border-radius:5px}
+[data-testid="stForm"]{background:#f7faff;border-color:#c4d5e3}
+[data-testid="stExpander"] details summary{color:#29465e;font-weight:550}
+.lr-top{box-shadow:0 2px 5px rgba(24,52,77,.10);min-height:44px}
+.lr-panel{background:#dfebf6;border-left:3px solid #377ba8;box-shadow:none}
+.lr-summary,.lr-tree{box-shadow:0 1px 3px rgba(24,52,77,.04)}
+.lr-status{background:#f7fbff}
+.lr-chat.assistant{background:#f8fbfe}
+.lr-chat.user{background:#d9ecfb}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.7</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.7.1</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -385,7 +398,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.7','automatic_suggestions':hints})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.7.1','automatic_suggestions':hints})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
