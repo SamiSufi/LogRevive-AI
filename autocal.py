@@ -4,17 +4,21 @@ from scipy.ndimage import median_filter
 from PIL import ImageOps
 import subprocess,io,csv,re
 
-def words(image,box,psm=6):
+def words(image,box,psm=6,numeric=False):
     x,y,_,_=box
     crop=ImageOps.autocontrast(image.crop(box).convert('L'))
     crop=crop.resize((crop.width*3,crop.height*3))
+    pad=15 if numeric else 0
+    if pad: crop=ImageOps.expand(crop,border=pad,fill=255)
     buf=io.BytesIO(); crop.save(buf,format='PNG')
-    p=subprocess.run(['tesseract','stdin','stdout','--psm',str(psm),'tsv'],input=buf.getvalue(),capture_output=True,timeout=15,check=True)
+    args=['tesseract','stdin','stdout','--psm',str(psm)]
+    if numeric: args+=['-c','tessedit_char_whitelist=0123456789.-']
+    p=subprocess.run(args+['tsv'],input=buf.getvalue(),capture_output=True,timeout=15,check=True)
     out=[]
     for r in csv.DictReader(io.StringIO(p.stdout.decode(errors='replace')),delimiter='\t'):
         try:
             if float(r['conf'])<45 or not r['text'].strip(): continue
-            out.append((r['text'].strip(),x+(float(r['left'])+float(r['width'])/2)/3,y+(float(r['top'])+float(r['height'])/2)/3))
+            out.append((r['text'].strip(),x+(float(r['left'])+float(r['width'])/2-pad)/3,y+(float(r['top'])+float(r['height'])/2-pad)/3))
         except (ValueError,KeyError,TypeError): pass
     return out
 
@@ -174,12 +178,18 @@ def suggest_frame(image):
     if color:result['color']=color
     try:
         # Value labels immediately above this track; depth labels may be at the far left.
-        top=words(image,(max(0,l-13),max(0,t-24),min(w,r+14),t),7)
-        scale=_fit_axis(top,0,l,r)
-        if scale:result['scale']=scale
+        # Crop the numeric row separately from its title and frame; use padded numeric OCR.
+        scales=[]
+        for offset in (0,2,4):
+            yend=t-offset
+            if yend<=1:continue
+            top=words(image,(max(0,l-14),max(0,t-20),min(w,r+15),yend),7,True)
+            scale=_fit_axis(top,0,l,r)
+            if scale:scales.append(scale)
+        if scales and len(set(scales))==1:result['scale']=scales[0]
         left_edge=min(q[0] for q in frames if abs(q[1]-t)<=8 and abs(q[3]-b)<=8)
         if left_edge>5:
-            left=words(image,(0,max(0,t-12),left_edge,min(h,b+13)),11)
+            left=words(image,(int(left_edge*.45),max(0,t-12),left_edge,min(h,b+13)),6,True)
             depth=_fit_axis(left,1,t,b)
             if depth and depth[0]<depth[1]:result['depth']=depth
             # Axis units are often printed vertically.
