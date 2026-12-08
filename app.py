@@ -10,7 +10,7 @@ from engine import demo, trace, apply_policy, compare, overlay, las_text
 from recovery import reconstruct, blind_test
 from autocal import suggest as suggest_calibration
 from multiworkbench import render as render_multicurve
-from copilot import interpret, HELP
+from copilot import local_intent, model_plan, HELP
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
@@ -62,8 +62,12 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;heig
 .lr-context{background:#f7f7f8;border-left:3px solid #245f9b;padding:7px 9px;line-height:1.5;font-size:12px;color:#343b43;overflow-wrap:anywhere}
 .lr-state{font-size:12px;color:#17603a;padding:6px 4px;line-height:1.5;font-weight:600}
 [data-testid="stCaptionContainer"]{min-height:1.2rem;padding:3px 0 5px;box-sizing:border-box}
+.lr-chat{padding:9px 10px;border:1px solid #d3d8df;line-height:1.5;font-size:12px;white-space:normal;overflow-wrap:anywhere;border-radius:7px;margin:2px 0;box-sizing:border-box}
+.lr-chat.assistant{background:#fff;color:#29333e;margin-right:12px}
+.lr-chat.user{background:#dce9f6;color:#203f60;border-color:#c2d4e5;margin-left:22px}
+.lr-chatmode{font-size:11px;line-height:1.5;padding:9px 0;color:#28644c;font-weight:600;white-space:normal}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.6.1</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.7</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -381,7 +385,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.6.1','automatic_suggestions':hints})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.7','automatic_suggestions':hints})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
@@ -394,18 +398,27 @@ with project:
 
 with properties:
  st.markdown('<div class="lr-panel">▾ Copilot</div>',unsafe_allow_html=True)
- with st.expander('Command assistant',expanded=True):
-  st.caption('Local commands · active single curve')
+ with st.expander('LogRevive assistant',expanded=True):
   history_key='copilot_history_'+copilot_id
   history=st.session_state.get(history_key,[])
-  for question,answer in history[-3:]:
-   st.markdown('**Command**')
-   st.text(question)
-   st.markdown('**Result**')
-   st.write(answer)
-  with st.form('copilot_command',clear_on_submit=True):
-   command=st.text_input('Command',placeholder='Find damaged sections',label_visibility='collapsed')
-   send=st.form_submit_button('Run command',use_container_width=True)
+  toolbar,settings=st.columns([1,1])
+  with settings.popover('AI settings'):
+   provider_key=st.text_input('OpenAI API key',type='password',key='copilot_provider_key',help='Your own key, used only for this session. API usage is billed by the provider.')
+   consent=st.checkbox('Allow sending chat and derived log statistics to OpenAI',key='copilot_provider_consent',help='No scan, raw measurements or filenames are sent automatically. Do not enter confidential details in chat.')
+   st.caption('Model: GPT-4.1 mini. Local mode needs no key.')
+   if st.button('Clear conversation',key='copilot_clear'):
+    st.session_state[history_key]=[]
+    st.rerun()
+  model_enabled=bool(provider_key.strip() and consent)
+  toolbar.markdown('<div class="lr-chatmode">'+('● AI mode enabled' if model_enabled else '● Local mode')+'</div>',unsafe_allow_html=True)
+  with st.container(height=280,border=True):
+   st.markdown('<div class="lr-chat assistant">Hi! I can inspect your active log, find damaged intervals, navigate depths and explain recovery results.</div>',unsafe_allow_html=True)
+   for question,answer in history[-5:]:
+    st.markdown('<div class="lr-chat user">'+escape(question).replace('\n','<br>')+'</div>',unsafe_allow_html=True)
+    st.markdown('<div class="lr-chat assistant">'+escape(answer).replace('\n','<br>')+'</div>',unsafe_allow_html=True)
+  with st.form('copilot_command',clear_on_submit=True,border=False):
+   command=st.text_input('Message',placeholder='Ask about this log…',label_visibility='collapsed',max_chars=1200)
+   send=st.form_submit_button('Send',use_container_width=True)
   observed=int(lab_input.Status.eq('Recovered').sum())
   predicted_count=int(estimates.Prediction.notna().sum())
   unresolved=int(lab_input.Status.isin(['Missing','Review']).sum())-predicted_count
@@ -418,9 +431,22 @@ with properties:
   gap_lines=[f'Gap {i+1}: {v["top"]:.2f}–{v["bottom"]:.2f} {unit_depth}; {v["estimated"]}/{v["samples"]} estimated.' for i,v in enumerate(intervals)]
   report='\n'.join(['LOGREVIVE QC SUMMARY',f'Source: {name}',summary,accuracy,'Damaged intervals:',*gap_lines,'Research prototype. Model estimates are not measurements.'])
   if send and command.strip():
-   kind,value=interpret(command)
+   kind,value=local_intent(command,history)
+   model_reply=''
+   if model_enabled and kind not in ('greeting','thanks'):
+    context={'curve':mnemonic,'curve_unit':unit,'depth_range':[z0,z1],'depth_unit':unit_depth,'summary':summary,'accuracy':accuracy,'gaps':gap_lines[:30],'gap_count':len(intervals),'max_gap_samples':main_gap,'selected_view':nav,'estimates_visible':show_predictions}
+    with st.spinner('Thinking…'):
+     planned,pv,model_reply=model_plan(provider_key.strip(),command,history,context)
+    if planned=='provider_error':
+     if kind=='help': kind='provider_error'
+    else: kind,value=planned,pv
    response=HELP; execute=False
-   if kind=='summary': response=summary
+   if kind=='greeting': response='Hello! I can help you inspect this well log, recover missing sections and check the results. What would you like to do?'
+   elif kind=='thanks': response='You’re welcome. Ask me about another interval whenever you like.'
+   elif kind=='answer': response=model_reply
+   elif kind=='provider_error': response=model_reply
+   elif kind=='explain': response='Green values are recovered from visible ink. Purple model estimates fill eligible missing intervals using nearby recovered data and Gaussian process regression. They are predictions, not original measurements.'
+   elif kind=='summary': response=summary
    elif kind=='accuracy': response=accuracy
    elif kind=='gaps': response=('\n\n'.join(gap_lines[:12])+(f'\n\n{len(gap_lines)-12} more intervals in the QC report.' if len(gap_lines)>12 else '')) if gap_lines else 'No damaged or review intervals detected.'
    elif kind=='report': response='QC report prepared from current results. Use Download QC report below.'
@@ -437,10 +463,12 @@ with properties:
    elif kind=='limit':
     if 5<=value<=100 and value%5==0: response=f'Maximum gap set to {value} samples. Recovery will be recomputed.'; execute=True
     else: response='Choose 5–100 samples in multiples of 5.'
-   st.session_state[history_key]=(history+[(command[:300],response)])[-8:]
+   st.session_state[history_key]=(history+[(command[:1200],response)])[-12:]
    if execute: st.session_state['copilot_pending']=(copilot_id,kind,value)
    st.rerun()
   st.download_button('Download QC report',report,'logrevive_qc.txt','text/plain',key='copilot_report')
-  with st.popover('Command examples'):
-   st.write(HELP)
-   st.write('Set max gap to 35 samples · Hide estimates · Summarise log')
+  with st.popover('Examples'):
+   st.write('Where are the missing intervals?')
+   st.write('Zoom into the second gap.')
+   st.write('How accurate is the reconstruction?')
+   st.write('Show the entire log.')
