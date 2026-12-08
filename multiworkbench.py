@@ -48,15 +48,15 @@ def extract_tracks(image,configs,y0,y1,z0,z1,threshold=.35):
     return results
 
 def validate_config(configs,w,h,y0,y1,z0,z1):
-    if not (0<=y0<y1<h and z0<z1): return 'Check shared depth and pixel limits.'
+    if not (0<=y0<y1<h and np.isfinite([z0,z1]).all() and z0<z1): return 'Check shared depth and pixel limits.'
     if not configs or len(configs)>6: return 'Configure one to six curves.'
     seen=set()
     for c in configs:
         try:
             mn=c['Curve']; unit=c['Unit']; l,r=int(c['X left']),int(c['X right']); a,b=float(c['Left value']),float(c['Right value'])
-            if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,15}',mn) or mn.upper() in seen: return 'Use unique curve mnemonics (letters, digits or underscore).'
+            if not isinstance(mn,str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,15}',mn) or mn.upper() in seen: return 'Use unique curve mnemonics (letters, digits or underscore).'
             seen.add(mn.upper())
-            if not unit or not(0<=l<r<w) or not np.isfinite([a,b]).all() or a==b: return f'Check {mn} track boundaries, units and scale.'
+            if not isinstance(unit,str) or not unit.strip() or not(0<=l<r<w) or not np.isfinite([a,b]).all() or a==b: return f'Check {mn} track boundaries, units and scale.'
             if c['Ink'] not in INKS or c['Scale'] not in ['Linear','Logarithmic']: return f'Check {mn} ink and scale type.'
             if c['Scale']=='Logarithmic' and min(a,b)<=0: return f'{mn}: logarithmic limits must be positive.'
         except (ValueError,TypeError,KeyError,OverflowError): return 'Complete every curve property.'
