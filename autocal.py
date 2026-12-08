@@ -52,7 +52,7 @@ def number_fit(tokens,axis,start,end):
         values.append(float(round(val+nearest*dv,8)))
     return tuple(values)
 
-def suggest(image):
+def suggest_grid(image):
     result={}; roi=grid(image)
     if roi is None:return result
     result['roi']=roi; l,t,r,b=roi; w,h=image.size
@@ -76,3 +76,128 @@ def suggest(image):
         if re.search(r'GAMMA\s*RAY\s*\(?\s*(?:GAPI|API)\b|\bGR\s*\(?\s*(?:GAPI|API)\b',ht) and result.get('mnemonic')=='GR':result['unit']='GAPI'
     except (OSError,subprocess.SubprocessError,ValueError): pass
     return result
+
+
+def _runs(idx):
+    return [v for v in np.split(idx,np.flatnonzero(np.diff(idx)>1)+1) if len(v)]
+
+def framed_tracks(image):
+    """Identify long vertical axis borders and matching horizontal end lines."""
+    a=np.asarray(image.convert('L')); h,w=a.shape
+    dark=a<155
+    support=dark.mean(axis=0)
+    peaks=[int(v[np.argmax(support[v])]) for v in _runs(np.flatnonzero(support>.64))]
+    candidates=[]
+    for l,r in zip(peaks,peaks[1:]):
+        if r-l<max(35,w*.12):continue
+        p=dark[:,l:r+1].mean(axis=1)
+        rows=[int(v[np.argmax(p[v])]) for v in _runs(np.flatnonzero(p>.68))]
+        if len(rows)<2:continue
+        t,b=rows[0],rows[-1]
+        if b-t<h*.48:continue
+        if min(dark[t:b+1,l].mean(),dark[t:b+1,r].mean())<.65:continue
+        candidates.append((l,t,r,b))
+    return candidates
+
+def _fit_axis(tokens,axis,start,end):
+    """Fit printed linear labels, allowing isolated OCR errors and missing labels."""
+    pairs=[]
+    for word,x,y in tokens:
+        if re.fullmatch(r'-?\d+(?:\.\d+)?',word):
+            p=(x,y)[axis]
+            if start-10<=p<=end+10:pairs.append((p,float(word)))
+    if len(pairs)<3:return None
+    pairs=np.array(sorted(pairs)); p,v=pairs.T
+    candidates=[]
+    for i in range(len(p)):
+        for j in range(i+1,len(p)):
+            if p[j]-p[i]<(end-start)*.45 or v[j]==v[i]:continue
+            slope=(v[j]-v[i])/(p[j]-p[i])
+            predicted=v[i]+slope*(p-p[i])
+            tol=max(abs(slope)*4,abs(v[j]-v[i])*.018)
+            good=np.abs(predicted-v)<=tol
+            if good.sum()<3 or good.sum()<.75*len(p) or np.ptp(p[good])<.63*(end-start):continue
+            pp,vv=p[good],v[good]
+            if len(np.unique(vv))!=len(vv):continue
+            m,c=np.polyfit(pp,vv,1)
+            dv=np.diff(vv); dp=np.diff(pp)
+            if not np.all(dv*m>0):continue
+            step=float(dv[np.argmin(abs(dv))]); pitch=abs(step/m)
+            if pitch<4 or np.max(abs(np.abs(dv/step)-np.round(np.abs(dv/step))))>.08:continue
+            ends=[]
+            for edge in (start,end):
+                k=(m*edge+c-vv[0])/step
+                if abs(k-round(k))>.18:break
+                ends.append(float(round(vv[0]+round(k)*step,8)))
+            if len(ends)==2 and ends[0]!=ends[1]:
+                candidates.append((int(good.sum()),float(np.mean(abs(m*pp+c-vv))),tuple(ends)))
+    if not candidates:return None
+    candidates.sort(key=lambda q:(-q[0],q[1]))
+    best=candidates[0]
+    if any(q[0]==best[0] and q[2]!=best[2] and q[1]<best[1]+.1 for q in candidates):return None
+    return best[2]
+
+def _ink(image,roi):
+    l,t,r,b=roi
+    a=np.asarray(image.crop((l+4,t+4,r-3,b-3)).convert('RGB'),float)
+    if not a.size:return None
+    R,G,B=a.transpose(2,0,1)
+    counts=np.array([(v>28).sum() for v in (R-(G+B)/2,G-(R+B)/2,B-(R+G)/2)])
+    i=int(np.argmax(counts))
+    if counts[i]>max(25,.0005*a.shape[0]*a.shape[1]) and counts[i]>2*max(1,np.partition(counts,-2)[-2]):
+        return ['Red','Green','Blue'][i]
+    # A dark monochrome curve, not merely a coloured curve on dark axes.
+    dark=(a.max(axis=2)<140)&(np.ptp(a,axis=2)<30)
+    if dark.mean()>.008 and counts.max()<max(25,dark.sum()*.15):
+        return 'Black / dark'
+    return None
+
+def suggest_frame(image):
+    frames=framed_tracks(image)
+    if not frames:return {}
+    w,h=image.size
+    # Choose a recognisable GR track, not an unrelated adjacent graph.
+    matches=[]
+    for l,t,r,b in frames:
+        if t<12:continue
+        try:
+            header=words(image,(max(0,l-8),0,min(w,r+9),max(1,t-11)),6)
+            ht=' '.join(z[0] for z in header).upper()
+            if re.search(r'\bGAMMA\b|\bGR\b',ht):
+                matches.append(((l,t,r,b),ht))
+        except (OSError,subprocess.SubprocessError,ValueError):continue
+    if len(matches)!=1:return {}
+    roi,ht=matches[0]; l,t,r,b=roi
+    result={'roi':roi,'mnemonic':'GR'}
+    if re.search(r'\b(?:GAPI|API)\b',ht):result['unit']='GAPI' if 'GAPI' in ht else 'API'
+    color=_ink(image,roi)
+    if color:result['color']=color
+    try:
+        # Value labels immediately above this track; depth labels may be at the far left.
+        top=words(image,(max(0,l-13),max(0,t-24),min(w,r+14),t),7)
+        scale=_fit_axis(top,0,l,r)
+        if scale:result['scale']=scale
+        left_edge=min(q[0] for q in frames if abs(q[1]-t)<=8 and abs(q[3]-b)<=8)
+        if left_edge>5:
+            left=words(image,(0,max(0,t-12),left_edge,min(h,b+13)),11)
+            depth=_fit_axis(left,1,t,b)
+            if depth and depth[0]<depth[1]:result['depth']=depth
+            # Axis units are often printed vertically.
+            label=image.crop((0,t,max(1,int(left_edge*.45)),b))
+            for oriented in (label,label.rotate(90,expand=True),label.rotate(270,expand=True)):
+                tokens=words(oriented,(0,0,oriented.width,oriented.height),6)
+                label_text=' '.join(z[0] for z in tokens).upper()
+                if re.search(r'\bMETERS\b|\bMETRES\b|\bM\b',label_text):result['depth_unit']='M';break
+                if re.search(r'\bFEET\b|\bFT\b',label_text):result['depth_unit']='FT';break
+            if 'depth_unit' not in result:
+                lt=' '.join(z[0] for z in left).upper()
+                if re.search(r'\bMETERS\b|\bMETRES\b|\bM\b',lt):result['depth_unit']='M'
+                elif re.search(r'\bFEET\b|\bFT\b',lt):result['depth_unit']='FT'
+    except (OSError,subprocess.SubprocessError,ValueError):pass
+    return result
+
+def suggest(image):
+    # Retain existing regular-grid behaviour; framed plots are handled independently.
+    framed=suggest_frame(image)
+    if framed:return framed
+    return suggest_grid(image)
