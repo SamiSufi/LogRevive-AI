@@ -10,6 +10,7 @@ from engine import demo, trace, apply_policy, compare, overlay, las_text
 from recovery import reconstruct, blind_test
 from autocal import suggest as suggest_calibration
 from multiworkbench import render as render_multicurve
+from copilot import interpret, HELP
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
@@ -62,7 +63,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#245f9b;heig
 .lr-state{font-size:12px;color:#17603a;padding:6px 4px;line-height:1.5;font-weight:600}
 [data-testid="stCaptionContainer"]{min-height:1.2rem;padding:3px 0 5px;box-sizing:border-box}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.6</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.6.1</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -193,6 +194,13 @@ except ValueError as e: st.error(str(e)); st.stop()
 def cached_estimates(data,max_gap,log):
  return reconstruct(data,max_gap,log)
 lab_input=apply_policy(raw_df,threshold,0)
+copilot_id=signature
+pending=st.session_state.pop('copilot_pending',None)
+action=payload=None
+if pending and pending[0]==copilot_id:
+ action,payload=pending[1:]
+ if action=='limit': st.session_state['recovery_gap']=payload
+ if action=='show': st.session_state['show_predictions']=payload
 main_gap=int(st.session_state.get('recovery_gap',35))
 estimates=cached_estimates(lab_input,main_gap,scale=='Logarithmic')
 n=len(df); counts=df.Status.value_counts()
@@ -212,7 +220,13 @@ with studio:
  t1,t2=st.columns([1,2])
  mode=t1.radio('Cursor',['Zoom','Pan'],horizontal=True,key='cursor')
  choices=['Full log','Custom depth']+[f'Gap {i+1}: {v["top"]:.2f}–{v["bottom"]:.2f} {unit_depth}' for i,v in enumerate(intervals)]
- nav=t2.selectbox('Jump to depth interval',choices,key='nav'+hashlib.sha256(repr((key,roi,z0,z1,threshold,gap,main_gap)).encode()).hexdigest()[:12])
+ nav_key='nav'+hashlib.sha256(repr((key,roi,z0,z1,threshold,gap,main_gap)).encode()).hexdigest()[:12]
+ range_key='range'+hashlib.sha256(repr((key,z0,z1)).encode()).hexdigest()[:12]
+ if action=='gap' and 1<=payload<=len(intervals): st.session_state[nav_key]=choices[payload+1]
+ elif action=='full': st.session_state[nav_key]='Full log'
+ elif action=='depth':
+  st.session_state[nav_key]='Custom depth'; st.session_state[range_key]=tuple(payload)
+ nav=t2.selectbox('Jump to depth interval',choices,key=nav_key)
  if nav=='Custom depth':
   depth_window=st.slider('Depth range',float(z0),float(z1),(float(z0),float(z1)),key='range'+hashlib.sha256(repr((key,z0,z1)).encode()).hexdigest()[:12])
   if depth_window[0]>=depth_window[1]: depth_window=(z0,z1)
@@ -325,6 +339,9 @@ with lab:
  else:
   st.caption('No eligible bounded missing intervals for model estimation.')
  st.caption('Model predictions never enter the measurement LAS/CSV export. Existing optional linear fills remain explicitly labelled in the original CSV.')
+qc_metrics=None
+qc_reconstruction=None
+qc_origin=None
 with quality:
  st.markdown('### Compare against known measurements')
  st.caption('A matching reference is required for accuracy testing.')
@@ -339,11 +356,11 @@ with quality:
     las=lasio.read(io.StringIO(ref_upload.getvalue().decode('utf-8',errors='replace'))); options=[c.mnemonic for c in las.curves[1:]]; rc=st.selectbox('Reference LAS curve',options); st.caption(f'Reference units: depth {las.curves[0].unit}; curve {las.curves[rc].unit}. No automatic unit conversion.'); reference=pd.DataFrame({'Depth':las.index,'Value':las[rc]})
    else:
     table=pd.read_csv(ref_upload); dc=st.selectbox('Reference depth column',table.columns); vc=st.selectbox('Reference value column',table.columns,index=min(1,len(table.columns)-1)); reference=pd.DataFrame({'Depth':pd.to_numeric(table[dc],errors='coerce'),'Value':pd.to_numeric(table[vc],errors='coerce')})
-   if not st.checkbox('I confirm the reference is depth-aligned and has matching curve units'): reference=None
+   if not st.checkbox('I confirm the reference is depth-aligned and has matching curve units',key='refconfirm'+hashlib.sha256(ref_upload.getvalue()+signature.encode()).hexdigest()[:18]): reference=None
   except Exception as e: st.error(f'Reference could not be read: {e}'); reference=None
  if reference is not None:
   try:
-   compared,m=compare(df,reference); st.caption('Synthetic ground truth' if is_demo and not ref_upload else 'User-supplied reference • alignment not independently verified'); cc=st.columns(4)
+   compared,m=compare(df,reference); qc_metrics=m; qc_origin='Synthetic reference' if is_demo and not ref_upload else 'User-confirmed reference'; st.caption('Synthetic ground truth' if is_demo and not ref_upload else 'User-supplied reference • alignment not independently verified'); cc=st.columns(4)
    for c,label,value in zip(cc,['MAE','RMSE','R²','Compared samples'],[f'{m["mae"]:.3f} {unit}',f'{m["rmse"]:.3f} {unit}',f'{m["r2"]:.5f}',f'{m["n"]:,} / {n:,}']): c.metric(label,value)
    vf=go.Figure(); vf.add_scatter(x=compared.Reference,y=compared.Depth,mode='lines',name='Reference',line=dict(color='#8b8b8b',width=3)); vf.add_scatter(x=compared.Value.where(compared.Status=='Recovered'),y=compared.Depth,mode='lines',name='Recovered',line=dict(color='#138e83',width=1.5),connectgaps=False); vf.update_yaxes(autorange='reversed',title=f'Depth ({unit_depth})'); vf.update_xaxes(title=unit); vf.update_layout(height=420,margin=dict(t=10,b=10,l=10,r=10)); st.plotly_chart(vf,use_container_width=True)
    st.caption('Metrics exclude missing, review, interpolated and manually edited samples. Reference is linearly interpolated to raster depths; only overlapping depths are compared.')
@@ -353,6 +370,7 @@ with quality:
     st.markdown('#### Reconstruction error on eligible damaged intervals')
     st.caption('Separate from digitisation accuracy. Both estimates are compared with the matching reference at missing depths.')
     true=compared.loc[valid,'Reference']; pred=estimates.loc[valid,'Prediction']; linear=estimates.loc[valid,'Linear baseline']
+    qc_reconstruction={'n':int(valid.sum()),'mae':float(np.mean(abs(pred-true))),'linear_mae':float(np.mean(abs(linear-true)))}
     q1,q2,q3=st.columns(3)
     q1.metric('Estimated points compared',int(valid.sum()))
     q2.metric('Model MAE',f'{np.mean(abs(pred-true)):.3f} {unit}')
@@ -363,7 +381,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.6','automatic_suggestions':hints})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.6.1','automatic_suggestions':hints})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
@@ -372,3 +390,57 @@ with project:
  st.markdown(f'<div class="lr-summary"><dl><dt>Curve</dt><dd>{escape(mnemonic)}</dd><dt>Unit</dt><dd>{escape(unit)}</dd><dt>Depth</dt><dd>{z0:g}–{z1:g} {escape(unit_depth)}</dd><dt>Samples</dt><dd>{n:,}</dd><dt>Gaps</dt><dd>{len(intervals)}</dd></dl></div>',unsafe_allow_html=True)
  with st.expander('About'):
   st.write('Research prototype. Single- and multi-curve digitisation and Gaussian-process estimates. Not certified for operational interpretation.')
+
+
+with properties:
+ st.markdown('<div class="lr-panel">▾ Copilot</div>',unsafe_allow_html=True)
+ with st.expander('Command assistant',expanded=True):
+  st.caption('Local commands · active single curve')
+  history_key='copilot_history_'+copilot_id
+  history=st.session_state.get(history_key,[])
+  for question,answer in history[-3:]:
+   st.markdown('**Command**')
+   st.text(question)
+   st.markdown('**Result**')
+   st.write(answer)
+  with st.form('copilot_command',clear_on_submit=True):
+   command=st.text_input('Command',placeholder='Find damaged sections',label_visibility='collapsed')
+   send=st.form_submit_button('Run command',use_container_width=True)
+  observed=int(lab_input.Status.eq('Recovered').sum())
+  predicted_count=int(estimates.Prediction.notna().sum())
+  unresolved=int(lab_input.Status.isin(['Missing','Review']).sum())-predicted_count
+  summary=f'{mnemonic} ({unit}) · {z0:g}–{z1:g} {unit_depth}. {observed:,}/{n:,} samples recovered from ink ({observed/n:.1%}); {len(intervals)} damaged/review intervals; {predicted_count} model estimates; {unresolved} unresolved. Estimates are not measurements.'
+  accuracy='No matching confirmed reference. Coverage is not accuracy. Upload a reference in QC / Validate.'
+  if qc_metrics is not None:
+   accuracy=f'{qc_origin}: MAE {qc_metrics["mae"]:.3f} {unit}, RMSE {qc_metrics["rmse"]:.3f} {unit}, R² {qc_metrics["r2"]:.5f}; {qc_metrics["n"]:,} compared samples. Digitisation only.'
+   if qc_reconstruction is not None:
+    accuracy+=f' Gap estimate MAE {qc_reconstruction["mae"]:.3f} {unit} vs linear {qc_reconstruction["linear_mae"]:.3f} {unit}, {qc_reconstruction["n"]} points.'
+  gap_lines=[f'Gap {i+1}: {v["top"]:.2f}–{v["bottom"]:.2f} {unit_depth}; {v["estimated"]}/{v["samples"]} estimated.' for i,v in enumerate(intervals)]
+  report='\n'.join(['LOGREVIVE QC SUMMARY',f'Source: {name}',summary,accuracy,'Damaged intervals:',*gap_lines,'Research prototype. Model estimates are not measurements.'])
+  if send and command.strip():
+   kind,value=interpret(command)
+   response=HELP; execute=False
+   if kind=='summary': response=summary
+   elif kind=='accuracy': response=accuracy
+   elif kind=='gaps': response='\n\n'.join(gap_lines[:12]) if gap_lines else 'No damaged or review intervals detected.'
+   elif kind=='report': response='QC report prepared from current results. Use Download QC report below.'
+   elif kind=='gap':
+    if 1<=value<=len(intervals): response=f'Gap {value} selected. Open LogView to inspect.'; execute=True
+    else: response=f'Choose a gap between 1 and {len(intervals)}.' if intervals else 'No gaps detected.'
+   elif kind=='full': response='Full depth interval selected in LogView.'; execute=True
+   elif kind=='depth':
+    if z0<=value[0]<value[1]<=z1: response=f'Depth interval {value[0]:g}–{value[1]:g} {unit_depth} selected in LogView.'; execute=True
+    else: response=f'Choose an increasing range within {z0:g}–{z1:g} {unit_depth}.'
+   elif kind=='show':
+    response=f'{predicted_count} model estimates visible in LogView.' if value else 'Model estimates hidden in LogView. Measurements unchanged.'
+    execute=True
+   elif kind=='limit':
+    if 5<=value<=100 and value%5==0: response=f'Maximum gap set to {value} samples. Recovery will be recomputed.'; execute=True
+    else: response='Choose 5–100 samples in multiples of 5.'
+   st.session_state[history_key]=(history+[(command[:300],response)])[-8:]
+   if execute: st.session_state['copilot_pending']=(copilot_id,kind,value)
+   st.rerun()
+  st.download_button('Download QC report',report,'logrevive_qc.txt','text/plain',key='copilot_report')
+  with st.expander('Command examples'):
+   st.write(HELP)
+   st.write('Set max gap to 35 samples · Hide estimates · Summarise log')
