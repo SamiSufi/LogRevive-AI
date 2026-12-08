@@ -80,7 +80,26 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#176a9f;heig
 .lr-chat.assistant{background:#f8fbfe}
 .lr-chat.user{background:#d9ecfb}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8.2</div></div>""",unsafe_allow_html=True)
+def toggle_presentation():
+ st.session_state['presentation_mode']=not st.session_state.get('presentation_mode',False)
+
+present=st.session_state.get('presentation_mode',False)
+if present:
+ st.markdown("""<style>
+ header[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],[data-testid="stAppDeployButton"],.stAppDeployButton{display:none!important}
+ [data-testid="stMainBlockContainer"],.block-container{max-width:none!important;width:100%!important;padding:.55rem .65rem .75rem!important}
+ [data-testid="stAppViewContainer"]{padding-top:0!important}
+ .lr-top{min-height:38px;padding:5px 10px;box-shadow:none}
+ [data-testid="stHorizontalBlock"]{gap:.55rem}
+ div[data-testid="stTabs"] [data-baseweb="tab-list"]{padding-top:1px}
+ div[data-testid="stTabs"] button[data-baseweb="tab"]{min-height:30px;padding:5px 10px}
+ </style>""",unsafe_allow_html=True)
+brand_bar,presentation_bar=st.columns([5.5,1.35],gap='small',vertical_alignment='center')
+with brand_bar:
+ st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8.3</div></div>""",unsafe_allow_html=True)
+with presentation_bar:
+ st.button('Exit presentation' if present else '⛶ Presentation mode',key='presentation_toggle',on_click=toggle_presentation,use_container_width=True,help='Expand the whole workbench. Press F11 for true browser fullscreen.')
+
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -425,7 +444,7 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8.2','automatic_suggestions':hints,'exclude_blank_ends':exclude_blank,'outside_visible_trace_samples':outside_n,'visible_depth_range':[float(active_depth.iloc[0]),float(active_depth.iloc[-1])] if active_n else None,'coverage_within_visible_trace':float(coverage)})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8.3','automatic_suggestions':hints,'exclude_blank_ends':exclude_blank,'outside_visible_trace_samples':outside_n,'visible_depth_range':[float(active_depth.iloc[0]),float(active_depth.iloc[-1])] if active_n else None,'coverage_within_visible_trace':float(coverage)})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv',disabled=not confirmed); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain',disabled=not confirmed); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json',disabled=not confirmed); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  if not confirmed: st.info('Confirm the detected calibration to export numerical data.')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
