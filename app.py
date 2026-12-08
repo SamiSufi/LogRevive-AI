@@ -10,44 +10,63 @@ from recovery import suggest_track, reconstruct, blind_test
 
 st.set_page_config(page_title='LogRevive | Well log studio',page_icon='◫',layout='wide',initial_sidebar_state='collapsed')
 st.markdown("""<style>
-.block-container{max-width:1550px;padding-top:4.2rem;padding-bottom:2rem}
-header[data-testid="stHeader"]{background:#f7f8fa;}
-.lr-mast{background:#162c3b;border-radius:8px;padding:24px 30px;color:#ffffff;display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px;border-left:6px solid #36b7a7}
-.lr-brand{font-size:12px;letter-spacing:.16em;font-weight:700;color:#a9d9d4}
-.lr-title{font-size:32px;line-height:1.2;font-weight:650;letter-spacing:-.04em;margin:8px 0}
-.lr-desc{font-size:14px;color:#d5e2e8}
-.lr-version{font-family:monospace;font-size:11px;letter-spacing:.12em;white-space:nowrap;border:1px solid #617581;border-radius:4px;padding:8px 10px;color:#d5e2e8}
-.lr-section{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#55717c;margin:8px 0 3px}
-.lr-note{font-size:13px;color:#506672;line-height:1.5}
-div[data-testid="stMetric"]{background:#fff;border:1px solid #dbe2e5;border-radius:5px;padding:11px 14px}
-div[data-testid="stMetricValue"]{font-variant-numeric:tabular-nums;font-size:1.8rem}
-div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:14px;padding:12px 16px}
-div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:10px;border-bottom:1px solid #d7dfe3}
-div[data-testid="stFileUploader"] section{border:1px dashed #94a8b2}
-@media(max-width:700px){.lr-mast{padding:18px;align-items:flex-start;flex-direction:column}.lr-title{font-size:25px}.block-container{padding-top:3.8rem}}
+.block-container{max-width:none;padding:3.6rem 1rem 1rem}
+header[data-testid="stHeader"]{background:#e8edf2;height:2.75rem}
+[data-testid="stAppViewContainer"]{background:#e8edf2}
+[data-testid="stVerticalBlock"]{gap:.55rem}
+[data-testid="stHorizontalBlock"]{gap:.6rem}
+[data-testid="stVerticalBlockBorderWrapper"]{background:#f9fafb;border-radius:2px}
+[data-testid="stMetric"]{border:1px solid #cfd8df;border-radius:2px;background:#fff;padding:8px}
+[data-testid="stMetricValue"]{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.stMarkdown p,.stCaption{font-size:.83rem}
+.stMarkdown h3{font-size:1.12rem;margin:0;padding:.3rem 0}
+.stMarkdown h4{font-size:.95rem}
+div[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:1px;background:#dce4eb;border:1px solid #b8c4ce;padding:0 3px}
+div[data-testid="stTabs"] button[data-baseweb="tab"]{font-weight:600;font-size:12px;min-height:36px;padding:6px 12px}
+div[data-testid="stTabs"] button[aria-selected="true"]{background:white;color:#145785}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#2176a7}
+[data-testid="stWidgetLabel"] p{font-size:12px!important;font-weight:550}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:3px;min-height:32px;font-size:12px}
+[data-testid="stNumberInput"] input,[data-testid="stTextInput"] input{font-size:13px}
+[data-testid="stExpander"] details{border-radius:2px;border:1px solid #c8d2dc;background:white}
+.lr-top{display:flex;align-items:center;justify-content:space-between;background:#22374b;color:#fff;padding:10px 14px;border:1px solid #1a2d40}
+.lr-brand{display:flex;gap:10px;align-items:center;font-size:17px;font-weight:700;letter-spacing:.02em}
+.lr-icon{display:inline-grid;place-items:center;width:29px;height:29px;background:#287ca9;border:1px solid #79a9c4;font-family:monospace;font-size:18px}
+.lr-version{font-size:11px;color:#d4e2ed;letter-spacing:.08em}
+.lr-panel{background:#d5dfe8;border:1px solid #b9c6d1;padding:7px 9px;color:#263e53;font-weight:700;font-size:12px;letter-spacing:.02em}
+.lr-tree{font-family:system-ui,sans-serif;font-size:12px;line-height:1.85;background:white;border:1px solid #cbd5df;padding:9px;color:#344b60}
+.lr-tree .root{font-weight:700;color:#23445e}
+.lr-tree .selected{background:#e1edf7;border-left:3px solid #2c7da9;padding-left:5px}
+.lr-status{display:flex;gap:14px;flex-wrap:wrap;background:#dfe7ed;border:1px solid #b9c6d0;padding:7px 10px;font-size:11px;font-family:monospace;color:#2b4256}
+.lr-ok{color:#12644b;font-weight:bold}.lr-warn{color:#985c1a;font-weight:bold}
+.lr-trackhead{border:1px solid #b9c6d0;background:#fff;padding:7px 9px;font-size:12px;color:#30485d}
+.lr-section{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:#52687b}
+.lr-note{font-size:12px;color:#4a6072}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-mast"><div><div class="lr-brand">LOGREVIVE / SUBSURFACE DATA STUDIO</div><div class="lr-title">Well log digitisation</div><div class="lr-desc">Recover original measurements, investigate damaged sections and test model reliability.</div></div><div class="lr-version">WORKSTATION 03 · RESEARCH</div></div>""",unsafe_allow_html=True)
-
-with st.container(border=True):
- source_col, option_col=st.columns([2,3],vertical_alignment='center')
- with source_col:
-  source=st.radio('Choose a source',['Try sample log','Upload a well log'],horizontal=True)
- with option_col:
-  if source=='Try sample log':
-   damaged=st.toggle('Show damaged paper log',True)
-   st.caption('Sample log: simulated gamma ray, with known reference values.')
-  else:
-   upload=st.file_uploader('Upload scanned log (PDF, TIFF, PNG or JPG)',['png','jpg','jpeg','tif','tiff','pdf'])
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#c7d9e8">| Well Log Workbench</span></div><div class="lr-version">RESEARCH EDITION &nbsp; • &nbsp; 0.4</div></div>""",unsafe_allow_html=True)
+project, workspace, properties = st.columns([1.25,4.65,1.65],gap='small')
+with project:
+ st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
+ source=st.radio('Data source',['Try sample log','Upload a well log'],key='workbench_source')
+ if source=='Try sample log':
+  damaged=st.toggle('Damaged scan',True)
+  st.caption('Synthetic GR training example')
+ else:
+  upload=st.file_uploader('Import log',['png','jpg','jpeg','tif','tiff','pdf'],help='PDF, TIFF, PNG, JPG')
+ st.markdown("""<div class="lr-tree"><div class="root">▾ Current project</div><div>&nbsp; ▾ Well datasets</div><div>&nbsp;&nbsp;&nbsp; ▾ Active well</div><div class="selected">&nbsp;&nbsp;&nbsp;&nbsp; ▧ Raster source</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ∿ Recovered curve</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ▥ Evidence / QC</div><div>&nbsp;&nbsp;&nbsp;&nbsp; ⋯ Model estimates</div><div>&nbsp; ▾ Output</div><div>&nbsp;&nbsp;&nbsp; LAS / CSV / Audit</div></div>""",unsafe_allow_html=True)
+ st.caption('Single active well · single curve')
+ with st.expander('Workflow guide'):
+  st.write('1. Import a scan. 2. Confirm the track and scale in Properties. 3. Inspect the aligned tracks. 4. Test missing intervals in Recovery. 5. Validate and export.')
 if source=='Try sample log':
  image,reference,default_roi=demo(damaged=damaged); name='Synthetic GR benchmark'; digest=hashlib.sha256(image.tobytes()).hexdigest()
  page=1; rotation=0
 else:
  if upload is None:
-  st.info('Choose a scan above, or select Try sample log to see the digitisation process without uploading anything.')
+  workspace.info('Import a scan in Project explorer, or select Try sample log to explore the workspace.')
   st.stop()
  name=upload.name; raw=upload.getvalue(); digest=hashlib.sha256(raw).hexdigest(); reference=None; page=1
  try:
-  with st.expander('Page and image orientation'):
+  with project.expander('Page and image orientation'):
    u,v=st.columns(2)
    if name.lower().endswith('.pdf'):
     import fitz
@@ -65,15 +84,15 @@ else:
 if min(image.size)<3:
  st.error('Scan is too small.'); st.stop()
 
-studio, calibration, lab, quality, delivery=st.tabs(['01  Digitise','02  Calibrate','03  Recovery lab','04  Validate','05  Export'])
+with workspace:
+ studio, calibration, lab, quality, delivery=st.tabs(['LogView','Raster','Recovery','QC / Validate','Export'])
 is_demo=source=='Try sample log'
 key=digest[:12]+str(image.size)+str(page)+str(rotation)
 geometry=suggest_track(image) if not is_demo else None
-with calibration:
- st.markdown('### Define the measurement scale')
- st.caption('Select one straight, unwrapped curve. Match the rectangle to the track borders and known depth marks on the scan.')
- c_img,c_set=st.columns([1,1],gap='large')
- with c_set:
+with properties:
+ st.markdown('<div class="lr-panel">▾ Curve properties</div>',unsafe_allow_html=True)
+ st.caption('Confirm track edges and scales before extracting.')
+ with st.container():
   if not is_demo:
    if geometry is not None:
     st.caption('Grid boundaries detected. Use them as a starting point only; depth and measurement scale still require confirmation.')
@@ -84,18 +103,18 @@ with calibration:
   xs=st.slider('Left and right edges of the curve track',0,image.width-1,(default_roi[0],default_roi[2]),key='x'+key)
   ys=st.slider('Top and bottom depth marks',0,image.height-1,(default_roi[1],default_roi[3]),key='y'+key)
   roi=(xs[0],ys[0],xs[1],ys[1])
-  a1,a2,a3=st.columns([2,2,1])
+  a1,a2=st.columns(2)
   z0=a1.number_input('Top depth',value=1500. if is_demo else 0.,key='z0'+key)
   z1=a2.number_input('Bottom depth',value=1650. if is_demo else 100.,key='z1'+key)
-  unit_depth=a3.selectbox('Depth unit',['FT','M'],key='du'+key)
-  b1,b2,b3=st.columns(3)
+  unit_depth=st.selectbox('Depth unit',['FT','M'],key='du'+key)
+  b1,b2=st.columns(2)
   a=b1.number_input('Left scale value',value=0.,key='a'+key)
   b=b2.number_input('Right scale value',value=150.,key='b'+key)
-  scale=b3.selectbox('Track scale',['Linear','Logarithmic'],key='scale'+key)
-  c1,c2,c3=st.columns(3)
+  scale=st.selectbox('Track scale',['Linear','Logarithmic'],key='scale'+key)
+  c1,c2=st.columns(2)
   mnemonic=c1.text_input('Curve mnemonic','GR',key='mn'+key)
   unit=c2.text_input('Curve unit','GAPI',key='unit'+key)
-  color=c3.selectbox('Curve ink',['Green','Black / dark','Red','Blue'],index=0 if is_demo else 1,key='ink'+key)
+  color=st.selectbox('Curve ink',['Green','Black / dark','Red','Blue'],index=0 if is_demo else 1,key='ink'+key)
   well=st.text_input('Well name',name,key='well'+key)
   with st.expander('Advanced extraction settings'):
    sensitivity=st.slider('Ink sensitivity',0,100,65)
@@ -104,15 +123,15 @@ with calibration:
    threshold=st.slider('Minimum evidence score',0.,1.,.35,.05)
    gap=st.slider('Fill short missing gaps (samples; optional)',0,50,0)
    st.caption('Evidence score is a heuristic, not a probability. Filled gaps are labelled as interpolated.')
-  calibrated=st.checkbox('I have checked the track borders, depth marks and units against the original scan',key='confirm'+hashlib.sha256(repr((key,roi,z0,z1,a,b,unit_depth,unit,scale,mnemonic)).encode()).hexdigest()[:16],value=is_demo)
- with c_img:
-  preview=image.copy(); ImageDraw.Draw(preview).rectangle(roi,outline=(20,140,240),width=3)
-  st.image(preview,caption='Full scan · blue outline marks the chosen track',width=470)
- st.caption('Go back to Digitise after calibration to inspect the extracted curve. Review all measurements before operational use.')
+  calibrated=st.checkbox('Confirm calibration',key='confirm'+hashlib.sha256(repr((key,roi,z0,z1,a,b,unit_depth,unit,scale,mnemonic)).encode()).hexdigest()[:16],value=is_demo)
+with calibration:
+ st.markdown('<div class="lr-panel">▾ Raster calibration / full source</div>',unsafe_allow_html=True)
+ preview=image.copy(); ImageDraw.Draw(preview).rectangle(roi,outline=(20,140,240),width=3)
+ st.image(preview,caption='Full scan · blue outline marks the selected track. Adjust the right-hand Properties panel to match the track and depth marks.',width=650)
 
 if not calibrated:
  with studio:
-  st.info('Open Calibrate, match the scan to its original depth and value scale, then confirm calibration. This prevents uncalibrated values from being presented as measurements.')
+  st.info('Use the Raster view and right-hand Properties panel to match the original depth and value scale, then confirm calibration. This prevents uncalibrated values from being presented as measurements.')
  st.stop()
 
 
@@ -130,15 +149,14 @@ auto_image=overlay(image,roi,df)
 box=(roi[0],roi[1],roi[2]+1,roi[3]+1)
 original_track=image.crop(box); overlay_track=auto_image.crop(box)
 with studio:
- st.markdown('### Recover measurements from the original scan')
+ st.markdown('<div class="lr-panel">▾ Well section / depth-aligned log tracks</div>',unsafe_allow_html=True)
  st.caption(f'{name}  ·  {mnemonic} ({unit})  ·  {z0:g}–{z1:g} {unit_depth}  ·  {"Synthetic sample" if is_demo else "User-calibrated scan"}')
- k1,k2,k3,k4=st.columns(4)
- k1.metric('Recovered from ink',f'{counts.get("Recovered",0)/n:.1%}',help='Share of depth samples with accepted raster evidence; not measurement accuracy.')
- k2.metric('Missing ink',f'{counts.get("Missing",0):,}',help='No accepted ink trace at these depths.')
- k3.metric('Needs review',f'{counts.get("Review",0):,}',help='Detected trace failed the selected evidence threshold.')
- k4.metric('Interpolated',f'{counts.get("Interpolated",0):,}',help='Optional estimates, not original measurements.')
- st.markdown('<div class="lr-section">Linked-depth comparison</div><div class="lr-note">The three tracks share the same vertical depth scale. Zoom or pan to inspect a section of the log. Gaps are retained unless you explicitly enable interpolation.</div>',unsafe_allow_html=True)
- fig=make_subplots(rows=1,cols=3,shared_yaxes=True,horizontal_spacing=.045,column_widths=[.31,.31,.38],subplot_titles=['A · Original paper','B · Detected ink','C · Digital curve'])
+ t1,t2=st.columns([1,2])
+ mode=t1.radio('Cursor mode',['Zoom','Pan'],horizontal=True,key='cursor')
+ depth_window=t2.slider('Visible depth interval',float(z0),float(z1),(float(z0),float(z1)),key='range'+hashlib.sha256(repr((key,z0,z1)).encode()).hexdigest()[:12])
+ if depth_window[0]>=depth_window[1]: depth_window=(z0,z1)
+ st.markdown(f'<div class="lr-status"><span class="lr-ok">● {counts.get("Recovered",0)/n:.1%} recovered</span><span class="lr-warn">Missing {counts.get("Missing",0):,}</span><span>Review {counts.get("Review",0):,}</span><span>Interpolated {counts.get("Interpolated",0):,}</span><span>Samples {n:,}</span></div>',unsafe_allow_html=True)
+ fig=make_subplots(rows=1,cols=4,shared_yaxes=True,horizontal_spacing=.015,column_widths=[.29,.29,.33,.09],subplot_titles=['RASTER','TRACE OVERLAY',mnemonic+' · '+unit,'QC'])
  for col,pic in [(1,original_track),(2,overlay_track)]:
   fig.add_trace(go.Scatter(x=[0,1],y=[z0,z1],mode='markers',marker=dict(opacity=0),hoverinfo='skip',showlegend=False),row=1,col=col)
   suffix='' if col==1 else str(col)
@@ -152,14 +170,18 @@ with studio:
  for start,end in list(zip(edges[::2],edges[1::2]))[:250]:
   step=(z1-z0)/max(1,n-1); lo=max(z0,float(df.Depth.iloc[start])-step/2); hi=min(z1,float(df.Depth.iloc[end-1])+step/2)
   fig.add_hrect(y0=lo,y1=hi,fillcolor='#e9ad58',opacity=.20,line_width=0,layer='below',row=1,col=3)
- fig.update_yaxes(range=[z1,z0],showline=True,linecolor='#d7dfe3')
+ qc=df.Status.map({'Missing':0,'Review':1,'Interpolated':2,'Recovered':3}).fillna(0).to_numpy()
+ fig.add_trace(go.Heatmap(x=[0],y=df.Depth,z=qc[:,None],customdata=df.Status.to_numpy()[:,None],zmin=-.5,zmax=3.5,colorscale=[[0,'#c54b42'],[.25,'#c54b42'],[.25,'#e4a23a'],[.5,'#e4a23a'],[.5,'#8c71bc'],[.75,'#8c71bc'],[.75,'#4c9b79'],[1,'#4c9b79']],showscale=False,hovertemplate='Depth %{y:.2f}<br>%{customdata}<extra></extra>'),row=1,col=4)
+ fig.update_xaxes(range=[-.5,.5],showticklabels=False,showgrid=False,zeroline=False,fixedrange=True,row=1,col=4)
+ fig.update_yaxes(range=[depth_window[1],depth_window[0]],showline=True,linecolor='#8596a5',ticks='outside',tickfont=dict(size=10))
  fig.update_yaxes(title_text=f'Depth ({unit_depth})',row=1,col=1)
  fig.update_xaxes(title_text=f'{mnemonic} ({unit})',type='log' if scale=='Logarithmic' else 'linear',range=[np.log10(a),np.log10(b)] if scale=='Logarithmic' else [a,b],side='top',gridcolor='#dce5e9',zeroline=False,row=1,col=3)
- fig.update_layout(height=660,paper_bgcolor='#ffffff',plot_bgcolor='#f6f8fa',font=dict(color='#263f4c',size=12),margin=dict(l=55,r=20,t=70,b=45),showlegend=False,dragmode='zoom',hovermode='closest')
+ fig.update_layout(height=650,paper_bgcolor='#ffffff',plot_bgcolor='#ffffff',font=dict(color='#263f4c',size=10),margin=dict(l=48,r=8,t=57,b=15),showlegend=False,dragmode=mode.lower(),hovermode='closest',uirevision=str((key,depth_window,mode)))
+ for annotation in fig.layout.annotations: annotation.update(font=dict(size=10,color='#263f4c'))
  st.plotly_chart(fig,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
- st.caption('Original: scanned track. Detected: cyan = accepted trace, orange = review. Digital: green = recovered curve, amber dots = interpolated values, pale amber intervals = missing or review (first 250 intervals highlighted).')
+ st.markdown('<div class="lr-trackhead"><b>QC:</b> <span style="color:#38845e">■ Recovered</span> &nbsp; <span style="color:#c54b42">■ Missing</span> &nbsp; <span style="color:#bc7a1f">■ Review</span> &nbsp; <span style="color:#8c71bc">■ Interpolated</span> &nbsp;|&nbsp; Cyan = traced ink</div>',unsafe_allow_html=True)
 
- with st.expander('Inspect or correct individual measurements'):
+ with st.expander('Data table / edit measurements'):
   st.caption('Enter a corrected physical value or remove an extracted value. Manual changes are explicitly labelled; validation metrics below use the original algorithm output only.')
   editable=df[['Depth','Value','Status','Evidence score']].copy(); edited=st.data_editor(editable,disabled=['Depth','Status','Evidence score'],num_rows='fixed',hide_index=True,use_container_width=True,key='edit'+hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:16]); changed=~(np.isclose(edited.Value,df.Value,equal_nan=True)); export=df.copy(); export.loc[changed,'Value']=edited.loc[changed,'Value']; export.loc[changed,'Status']=np.where(edited.loc[changed,'Value'].isna(),'Manual removal','Manual correction')
 with lab:
@@ -262,9 +284,11 @@ with delivery:
  st.markdown('### Download your recovered measurements')
  st.caption('Use LAS for petrophysical software, CSV for spreadsheet analysis, and the audit files to preserve traceability.')
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'studio v0.3'})
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.4'})
  csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
  st.markdown('**Field-data candidate:** [Kansas Geological Survey, API 15-011-20285](https://chasm.kgs.ku.edu/ords/qualified.well_page.DisplayWell?f_kid=1002887261) provides a TIFF log and LAS records for the same well. Match the actual curve, logging run and calibration before validation.')
-st.divider()
-st.caption('LOGREVIVE AI  /  Computer vision research prototype · Single-curve computer vision + local Gaussian-process modeling · No certified field accuracy')
+with project:
+ st.markdown('<div class="lr-panel">▾ Dataset summary</div>',unsafe_allow_html=True)
+ st.caption(f'{mnemonic} · {unit}\n\n{z0:g}–{z1:g} {unit_depth}\n\n{n:,} depth samples')
+ st.caption('Research prototype. Model estimates remain separate from original measurements. No certified field accuracy.')
