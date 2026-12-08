@@ -80,7 +80,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-highlight"]{background:#176a9f;heig
 .lr-chat.assistant{background:#f8fbfe}
 .lr-chat.user{background:#d9ecfb}
 </style>""",unsafe_allow_html=True)
-st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.7.1</div></div>""",unsafe_allow_html=True)
+st.markdown("""<div class="lr-top"><div class="lr-brand"><span class="lr-icon">∿</span> LogRevive <span style="font-weight:400;font-size:12px;color:#e2e5e8">| Well Log Workbench</span></div><div class="lr-version">Research &nbsp; | &nbsp; 0.8</div></div>""",unsafe_allow_html=True)
 project, workspace, properties = st.columns([1.23,4.65,1.72],gap='small')
 with project:
  st.markdown('<div class="lr-panel">▾ Project explorer</div>',unsafe_allow_html=True)
@@ -122,9 +122,9 @@ if min(image.size)<3:
 with workspace:
  studio, calibration, lab, quality, delivery, multi=st.tabs(['LogView','Raster','Recovery','QC / Validate','Export','Multi-curve'])
 is_demo=source=='Try sample log'
-key=digest[:12]+str(image.size)+str(page)+str(rotation)
+key='v08'+digest[:12]+str(image.size)+str(page)+str(rotation)
 @st.cache_data(show_spinner=False)
-def cached_suggestions(png):
+def cached_suggestions(png,version='framed-v2'):
  return suggest_calibration(Image.open(io.BytesIO(png)))
 
 buf=io.BytesIO(); image.save(buf,format='PNG')
@@ -141,7 +141,8 @@ depth_options=['FT','M']; color_options=['Green','Black / dark','Red','Blue']
 with properties:
  st.markdown('<div class="lr-panel">▾ Quick setup</div>',unsafe_allow_html=True)
  if not complete:
-  st.info('Complete unreadable calibration fields.')
+  missing_labels={'roi':'track edges','depth':'depth range','scale':'value scale','depth_unit':'depth unit','mnemonic':'curve type','unit':'curve unit','color':'ink colour'}
+  st.info('Needs review: '+', '.join(missing_labels[f] for f in fields if f not in hints)+'.')
  with st.expander('Track selection & measurement scale',expanded=not complete):
   if 'roi' not in hints: st.caption('Select track boundaries in Raster.')
   xs=st.slider('Track X edges (pixels)',0,image.width-1,(suggested_roi[0],suggested_roi[2]),key='x'+key)
@@ -176,13 +177,18 @@ with properties:
   st.warning('Complete the calibration fields and check the limits.')
  signature=hashlib.sha256(repr((key,roi,z0,z1,a,b,unit_depth,unit,scale,mnemonic,color)).encode()).hexdigest()[:20]
  demo_original=is_demo and ready and roi==default_roi and z0==1500. and z1==1650. and a==0. and b==150. and scale=='Linear' and unit_depth=='FT' and unit.upper()=='GAPI' and mnemonic.upper()=='GR' and color=='Green'
- if st.button('Digitise & recover',type='primary',use_container_width=True,disabled=not ready,key='run'+key):
+ auto_ready=bool(ready and complete and roi==tuple(hints['roi']) and (z0,z1)==tuple(hints['depth']) and (a,b)==tuple(hints['scale']) and unit_depth==hints['depth_unit'] and mnemonic==hints['mnemonic'] and unit==hints['unit'] and color==hints['color'] and scale=='Linear')
+ if st.button('Confirm calibration' if auto_ready else 'Digitise & recover',type='primary',use_container_width=True,disabled=not ready,key='run'+key):
   st.session_state['approved_calibration']=signature
- calibrated=bool(ready and (demo_original or st.session_state.get('approved_calibration')==signature))
- if calibrated:
+ confirmed=bool(ready and (demo_original or st.session_state.get('approved_calibration')==signature))
+ calibrated=bool(confirmed or auto_ready)
+ if confirmed:
   st.markdown('<div class="lr-state">● Calibration confirmed</div>',unsafe_allow_html=True)
+ elif auto_ready:
+  st.markdown('<div class="lr-state">● Automatically calibrated</div>',unsafe_allow_html=True)
+  st.caption('Preview from detected labels. Verify against the scan before using measurements.')
  elif ready:
-  st.caption('Verify against the scan before running.')
+  st.caption('Review calibration and run.')
 with calibration:
  st.markdown('<div class="lr-panel">▾ Source scan</div>',unsafe_allow_html=True)
  preview=image.copy(); ImageDraw.Draw(preview).rectangle(roi,outline=(20,140,240),width=3)
@@ -194,7 +200,7 @@ with multi:
 
 if not calibrated:
  with studio:
-  st.info('Check the scan and suggested calibration in Quick setup, then click Digitise & recover.')
+  st.info('Review only the unreadable fields in Quick setup, then click Digitise & recover.')
   st.image(preview,caption='Source scan with suggested track outline',width=510)
  st.stop()
 
@@ -365,7 +371,9 @@ with quality:
  if is_demo and (roi!=default_roi or z0!=1500. or z1!=1650. or a!=0. or b!=150. or scale!='Linear' or unit_depth!='FT' or unit.upper()!='GAPI' or mnemonic.upper()!='GR'):
   reference=None
   st.warning('Sample calibration was changed. Reset the original sample calibration to use its built-in ground truth, or upload your own verified reference.')
- ref_upload=st.file_uploader('Optional reference LAS or CSV (same curve, well, depth datum and units)',['las','csv'],key='ref')
+ ref_upload=st.file_uploader('Optional reference LAS or CSV (same curve, well, depth datum and units)',['las','csv'],key='ref',disabled=not confirmed)
+ if not confirmed: st.info('Confirm the detected calibration before reference validation.'); reference=None
+ if not confirmed: ref_upload=None
  if ref_upload:
   try:
    if ref_upload.name.lower().endswith('.las'):
@@ -398,8 +406,9 @@ with delivery:
  st.markdown('### Download your recovered measurements')
 
  meta={'source':name,'sha256':digest,'roi_pixels':roi,'processed_raster_size':image.size,'depth_start':z0,'depth_end':z1,'depth_unit':unit_depth,'left_value':a,'right_value':b,'curve':mnemonic,'unit':unit,'scale':scale,'ink':color,'sensitivity':sensitivity,'max_jump':jump,'continuity':continuity,'minimum_evidence':threshold,'gap_samples':gap,'method':'continuity-constrained raster tracing v0.1','manual_edits':int(changed.sum())}
- meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':calibrated,'interface':'workbench v0.7.1','automatic_suggestions':hints})
- csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv'); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain'); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json'); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
+ meta.update({'rotation':rotation,'page':int(page),'calibration_confirmed':confirmed,'interface':'workbench v0.8','automatic_suggestions':hints})
+ csv=export.to_csv(index=False).encode(); pic=io.BytesIO(); overlay(image,roi,df).save(pic,format='PNG'); c1,c2,c3,c4=st.columns(4); c1.download_button('Download CSV',csv,'logrevive.csv','text/csv',disabled=not confirmed); c2.download_button('Download LAS',las_text(export,mnemonic,unit,unit_depth,well),'logrevive.las','text/plain',disabled=not confirmed); c3.download_button('Download audit JSON',json.dumps(meta,indent=2),'audit.json','application/json',disabled=not confirmed); c4.download_button('Download trace overlay',pic.getvalue(),'trace.png','image/png')
+ if not confirmed: st.info('Confirm the detected calibration to export numerical data.')
  st.caption('LAS contains values and nulls; keep the CSV and audit JSON to retain per-sample provenance. The overlay depicts automatic tracing, not manual edits. Not certified for operational interpretation.')
 
 with project:
