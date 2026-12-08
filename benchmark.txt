@@ -1,0 +1,10 @@
+test_demo (test_engine.Tests.test_demo) ... ok
+test_gap_policy (test_engine.Tests.test_gap_policy) ... ok
+test_reverse_scale (test_engine.Tests.test_reverse_scale) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.162s
+
+OK
+damaged=False: coverage=100.00%, MAE=0.199, RMSE=0.238, R2=0.99984
+damaged=True: coverage=95.52%, MAE=0.199, RMSE=0.239, R2=0.99983
