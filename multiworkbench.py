@@ -71,24 +71,24 @@ def validate_config(configs,w,h,y0,y1,z0,z1):
 def _extract(png,config_json,y0,y1,z0,z1):
     return extract_tracks(Image.open(io.BytesIO(png)),json.loads(config_json),y0,y1,z0,z1)
 
-def render(current_image,source_id,base=None):
+def render(current_image,source_id,base=None,*,demo_mode=False,source_name='',base_confirmed=False):
     st.markdown('#### Multi-curve digitisation')
-    mode=st.radio('Source',['Multi-curve sample','Current scan'],horizontal=True,key='multi_source')
-    demo_mode=mode=='Multi-curve sample'
     if demo_mode:
         im,defaults,refs=sample(); y0d,y1d,z0d,z1d,du=100,820,1500.,1650.,'FT'
         source_key='multi_example_01'
-        st.caption('Synthetic sample · GR, RHOB and NPHI; density and neutron share a track.')
+        st.warning('Synthetic demonstration only — not measurements from an uploaded well.')
     else:
         im=current_image; refs={}; source_key='multi_'+source_id
         if base is None:
-            defaults=pd.DataFrame([{'Curve':'GR','Unit':'','X left':int(im.width*.1),'X right':int(im.width*.9),'Left value':0.,'Right value':150.,'Scale':'Linear','Ink':'Green'}])
-            y0d,y1d,z0d,z1d,du=int(im.height*.1),int(im.height*.9),0.,100.,'FT'
+            st.info('Complete the unreadable calibration fields in Quick setup to use this scan.')
+            st.image(im,use_container_width=True)
+            return
         else:
             defaults=pd.DataFrame([{'Curve':base['mnemonic'],'Unit':base['unit'],'X left':base['roi'][0],'X right':base['roi'][2],'Left value':base['a'],'Right value':base['b'],'Scale':base['scale'],'Ink':base['color']}])
             y0d,y1d,z0d,z1d,du=base['roi'][1],base['roi'][3],base['z0'],base['z1'],base['depth_unit']
-        st.caption('One common depth axis. Set each curve’s boundaries, units, scale and ink; overlapping coloured curves must have different ink.')
-    with st.expander('Curve setup',expanded=not demo_mode):
+        st.text('Source: '+source_name)
+        st.caption('Starts with the detected curve. Add a track only if it is visible in this scan.')
+    with st.expander('Curve setup / add visible tracks',expanded=False):
         l,r=st.columns(2)
         y0,y1=l.slider('Depth pixels',0,im.height-1,(y0d,y1d),key=source_key+'y')
         unit=r.selectbox('Depth unit',['FT','M'],index=0 if du=='FT' else 1,key=source_key+'du')
@@ -106,11 +106,15 @@ def render(current_image,source_id,base=None):
     if error: st.warning(error); return
     config_json=json.dumps(configs,sort_keys=True,allow_nan=False)
     sig=hashlib.sha256(repr((source_key,config_json,y0,y1,z0,z1,unit)).encode()).hexdigest()
-    unchanged=demo_mode and configs==defaults.to_dict('records') and (y0,y1,z0,z1,unit)==(100,820,1500.,1650.,'FT')
-    if st.button('Digitise all curves',type='primary',key='multi_run'):
-        st.session_state['multi_approved']=sig
-    if not unchanged and st.session_state.get('multi_approved')!=sig:
-        st.image(im,caption='Verify calibration before running.',use_container_width=True); return
+    unchanged=configs==defaults.to_dict('records') and (y0,y1,z0,z1,unit)==(y0d,y1d,z0d,z1d,du)
+    if not unchanged:
+        verified=st.checkbox('I verified that every configured curve is present in the source and its scale is correct.',key='multi_verify_'+sig[:20])
+        if st.button('Digitise configured curves',type='primary',key='multi_run',disabled=not verified):
+            st.session_state['multi_approved']=sig
+        if not verified or st.session_state.get('multi_approved')!=sig:
+            st.image(im,caption='Verify the visible tracks before extraction.',use_container_width=True); return
+    export_ok=bool(demo_mode or (base_confirmed and unchanged) or (not unchanged and st.session_state.get('multi_approved')==sig))
+    if not export_ok: st.caption('Automatic preview — confirm calibration in Quick setup to export.')
     png=io.BytesIO(); im.save(png,format='PNG')
     try:
         with st.spinner('Extracting curves…'):
@@ -133,17 +137,17 @@ def render(current_image,source_id,base=None):
         fig.update_xaxes(type='log' if log else 'linear',range=list(np.log10(lim)) if log else lim,side='top',gridcolor='#cbd0d5',showline=True,mirror=True,linecolor='#7c848b',row=1,col=i)
         active=df.Status.ne('Outside visible trace')
         row={'Curve':c['Curve'],'Unit':c['Unit'],'Coverage %':round(100*observed.sum()/max(1,active.sum()),2),'Missing / review':int(df.Status.isin(['Missing','Review']).sum()),'Outside trace':int((~active).sum())}
-        if unchanged and observed.any():
+        if demo_mode and unchanged and observed.any():
             truth=np.interp(df.Depth,np.linspace(1500,1650,len(refs[c['Curve']])),refs[c['Curve']])
             row['Synthetic MAE']=float(np.mean(np.abs(df.Value[observed]-truth[observed])))
         rows.append(row)
-        exports.append(df.assign(Curve=c['Curve'],Unit=c['Unit'],Depth_unit=unit))
+        exports.append(df.assign(Curve=c['Curve'],Unit=c['Unit'],Depth_unit=unit,Source_type='Synthetic demonstration' if demo_mode else 'Source raster'))
     fig.update_yaxes(range=[z1,z0],gridcolor='#d9dce0',showline=True,linecolor='#8b9197')
     fig.update_yaxes(title_text=f'Depth ({unit})',row=1,col=1)
     fig.update_layout(height=610,paper_bgcolor='white',plot_bgcolor='white',font=dict(size=10,color='#30353b'),margin=dict(l=55,r=12,t=70,b=15),showlegend=False)
     for an in fig.layout.annotations: an.update(font=dict(size=10),y=1.07)
     st.plotly_chart(fig,use_container_width=True,config={'displaylogo':False,'scrollZoom':True})
     st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
-    st.download_button('Export multi-curve CSV',pd.concat(exports,ignore_index=True).to_csv(index=False),'multicurve.csv','text/csv',key='multi_csv')
-    st.download_button('Export track calibration',json.dumps({'source':source_key,'depth_unit':unit,'depth_pixels':[y0,y1],'depth_range':[z0,z1],'curves':configs},indent=2),'multicurve_calibration.json','application/json',key='multi_audit')
+    st.download_button('Export multi-curve CSV',pd.concat(exports,ignore_index=True).to_csv(index=False),'synthetic_multicurve.csv' if demo_mode else 'multicurve.csv','text/csv',key='multi_csv',disabled=not export_ok)
+    st.download_button('Export track calibration',json.dumps({'source':source_name or source_key,'source_type':'Synthetic demonstration' if demo_mode else 'Source raster','depth_unit':unit,'depth_pixels':[y0,y1],'depth_range':[z0,z1],'curves':configs},indent=2),'synthetic_calibration.json' if demo_mode else 'multicurve_calibration.json','application/json',key='multi_audit',disabled=not export_ok)
     st.caption('Native depth samples and QC status retained. No inferred values or automatic field accuracy claims.')
